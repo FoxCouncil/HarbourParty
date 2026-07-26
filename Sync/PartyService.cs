@@ -74,11 +74,11 @@ namespace CaptainParty.Sync
             m_discovery.ModSetFingerprint = modSetFingerprint;
             m_discovery.LocalPeerName = m_session.LocalPeerName;
 
-            // Listening starts immediately so other parties appear as soon as the panel is opened; announcing
-            // ourselves only begins once actually hosting.
-            m_discovery.Start();
-
             gameLoop.InputUpdate.AddNonSaveable(this, onInputUpdate);
+
+            // Opened straight away: there is no host or join step, so a party that is not already listening and
+            // announcing can never become anybody's partner.
+            Start();
 
             // The tap already sees every processed command, so reuse it rather than adding a second subscription
             // to the saveable OnCommandProcessed event.
@@ -103,7 +103,13 @@ namespace CaptainParty.Sync
 
             m_discovery.LocalPeerGuid = m_session.LocalPeerGuid;
             m_discovery.AdvertisedPort = m_session.BoundPort;
+            m_discovery.Start();
             m_discovery.SetAdvertising(true);
+
+            if (m_discovery.FaultReason != null)
+            {
+                Log.Warning($"CaptainParty: discovery unavailable ({m_discovery.FaultReason}); partners will not be found automatically.");
+            }
 
             Log.Info($"CaptainParty: listening on {m_session.BoundPort}, announcing on the local network.");
         }
