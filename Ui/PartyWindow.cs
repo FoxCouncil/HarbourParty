@@ -5,6 +5,9 @@ using Mafi;
 using Mafi.Core;
 using Mafi.Core.GameLoop;
 using Mafi.Localization;
+using Mafi.Unity.InputControl;
+using Mafi.Unity.Ui.Hud;
+using Mafi.Unity.UiStatic.Toolbar;
 using Mafi.Unity.UiToolkit;
 using Mafi.Unity.UiToolkit.Component;
 using Mafi.Unity.UiToolkit.Library;
@@ -25,6 +28,9 @@ namespace CaptainParty.Ui
     {
         private const KeyCode TOGGLE_KEY = KeyCode.F9;
 
+        /// <summary>Places the button after the game's own main-menu entries rather than among them.</summary>
+        private const float TOOLBAR_ORDER = 100f;
+
         private readonly PartyService m_service;
         private readonly UiRoot m_uiRoot;
         private readonly Window m_window;
@@ -36,7 +42,7 @@ namespace CaptainParty.Ui
 
         private string m_lastStatusRendered = string.Empty;
 
-        public PartyWindow(PartyService service, UiRoot uiRoot, IGameLoopEvents gameLoop)
+        public PartyWindow(PartyService service, UiRoot uiRoot, IGameLoopEvents gameLoop, ToolbarHud toolbar)
         {
             m_service = service;
             m_uiRoot = uiRoot;
@@ -71,7 +77,90 @@ namespace CaptainParty.Ui
             gameLoop.InputUpdate.AddNonSaveable(this, onInputUpdate);
             gameLoop.RenderUpdate.AddNonSaveable(this, onRenderUpdate);
 
-            Log.Info($"CaptainParty: party window ready, press {TOGGLE_KEY} to open.");
+            tryAddToolbarButton(toolbar);
+
+            Log.Info($"CaptainParty: party window ready ({TOGGLE_KEY} also toggles it).");
+        }
+
+        /// <summary>
+        /// Adds a button to the toolbar's main menu, next to the game's own window buttons.
+        /// </summary>
+        /// <remarks>
+        /// A discoverable button is the point: a hotkey nobody is told about may as well not exist. The hotkey
+        /// stays as a fallback because this call reaches into HUD internals that a game update could move, and
+        /// losing the button should not mean losing all access to the panel.
+        /// </remarks>
+        private void tryAddToolbarButton(ToolbarHud toolbar)
+        {
+            if (toolbar == null)
+            {
+                return;
+            }
+
+            try
+            {
+                toolbar.AddMainMenuButton(
+                    "Captain Party".AsLoc(),
+                    new PartyToolbarController(Open, Close),
+                    "Assets/Unity/UserInterface/Hud/HudMenu.png",
+                    TOOLBAR_ORDER,
+                    null);
+
+                Log.Info("CaptainParty: added the toolbar button.");
+            }
+            catch (Exception ex)
+            {
+                Log.Warning($"CaptainParty: could not add the toolbar button ({ex.GetType().Name}: {ex.Message}). Use {TOGGLE_KEY} instead.");
+            }
+        }
+
+        /// <summary>
+        /// Connects the toolbar button to the panel. The toolbar activates an item when its button is pressed and
+        /// deactivates it when something else takes over, which is how the panel opens and closes.
+        /// </summary>
+        /// <remarks>
+        /// The activate-to-open mapping is inferred from the interface rather than documented, so the hotkey is
+        /// kept as a fallback. <see cref="IsVisible"/> is always true because the button should always be offered;
+        /// it never changes, hence the empty event.
+        /// </remarks>
+        private sealed class PartyToolbarController : IToolbarItemController
+        {
+            private readonly Action m_open;
+            private readonly Action m_close;
+
+            public PartyToolbarController(Action open, Action close)
+            {
+                m_open = open;
+                m_close = close;
+            }
+
+            public ControllerConfig Config => ControllerConfig.Window;
+
+            public bool IsVisible => true;
+
+            public bool DeactivateShortcutsIfNotVisible => false;
+
+            public event Action<IToolbarItemController> VisibilityChanged
+            {
+                add { }
+                remove { }
+            }
+
+            public void Activate()
+            {
+                m_open();
+            }
+
+            public void Deactivate()
+            {
+                m_close();
+            }
+
+            /// <summary>False: this panel consumes no raw input, so the game keeps handling it normally.</summary>
+            public bool InputUpdate()
+            {
+                return false;
+            }
         }
 
         private void onInputUpdate(GameTime time)
@@ -86,11 +175,27 @@ namespace CaptainParty.Ui
         {
             if (m_window.IsOpen)
             {
-                m_window.Close();
+                Close();
             }
             else
             {
+                Open();
+            }
+        }
+
+        public void Open()
+        {
+            if (!m_window.IsOpen)
+            {
                 m_window.Open(m_uiRoot, UiLayer.GENERAL);
+            }
+        }
+
+        public void Close()
+        {
+            if (m_window.IsOpen)
+            {
+                m_window.Close();
             }
         }
 

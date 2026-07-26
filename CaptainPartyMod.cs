@@ -8,6 +8,7 @@ using Mafi.Core.GameLoop;
 using Mafi.Core.Input;
 using Mafi.Core.Mods;
 using Mafi.Core.Prototypes;
+using Mafi.Unity.Ui.Hud;
 using Mafi.Unity.UiToolkit;
 
 namespace CaptainParty
@@ -95,7 +96,19 @@ namespace CaptainParty
                     return;
                 }
 
-                m_partyWindow = new PartyWindow(m_partyService, uiRoot, gameLoop);
+                // The toolbar is optional: without it the panel is still reachable by hotkey.
+                ToolbarHud toolbar = null;
+
+                try
+                {
+                    toolbar = resolver.Resolve<ToolbarHud>();
+                }
+                catch (Exception ex)
+                {
+                    Log.Info($"CaptainParty: no toolbar available ({ex.GetType().Name}).");
+                }
+
+                m_partyWindow = new PartyWindow(m_partyService, uiRoot, gameLoop, toolbar);
             }
             catch (Exception ex)
             {
