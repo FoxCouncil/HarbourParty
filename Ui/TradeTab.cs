@@ -30,6 +30,12 @@ namespace CaptainParty.Ui
     /// </remarks>
     public sealed class TradeTab
     {
+        /// <summary>Index of our tab, so the dock button can jump straight to it.</summary>
+        private int m_tabIndex = -1;
+
+        private TabContainer m_tabs;
+        private TradeWindow m_window;
+
         /// <summary>Frames between attempts to find the trade window. It only appears when a dock is opened.</summary>
         private const int RETRY_FRAMES = 30;
 
@@ -74,15 +80,44 @@ namespace CaptainParty.Ui
             tryInject();
         }
 
+        /// <summary>
+        /// Locates the game's trade window.
+        /// </summary>
+        /// <remarks>
+        /// The window is not a registered dependency: <see cref="TradeWindow.Controller"/> owns it and builds it
+        /// the first time trading is opened. Asking the resolver for an already-resolved instance therefore never
+        /// succeeds, which is why the tab silently never appeared. Looking through the controller finds the real
+        /// instance once it exists.
+        /// </remarks>
+        private TradeWindow findTradeWindow()
+        {
+            var controller = m_resolver.GetResolvedInstance<TradeWindow.Controller>();
+
+            if (!controller.HasValue)
+            {
+                return null;
+            }
+
+            foreach (var field in typeof(TradeWindow.Controller).GetFields(BindingFlags.NonPublic | BindingFlags.Instance))
+            {
+                if (typeof(TradeWindow).IsAssignableFrom(field.FieldType))
+                {
+                    return field.GetValue(controller.Value) as TradeWindow;
+                }
+            }
+
+            return null;
+        }
+
         private void tryInject()
         {
             try
             {
-                var window = m_resolver.GetResolvedInstance<TradeWindow>();
+                var window = findTradeWindow();
 
-                if (!window.HasValue)
+                if (window == null)
                 {
-                    // The player has not opened a trading dock yet; keep waiting.
+                    // The window is built lazily the first time the player opens trading; keep waiting.
                     return;
                 }
 
@@ -92,21 +127,23 @@ namespace CaptainParty.Ui
                 {
                     m_gaveUp = true;
 
-                    Log.Warning("CaptainParty: TradeWindow has no m_tabsContainer field; the trade tab cannot be added.");
+                    Log.Warning("CaptainParty: TradeWindow has no m_tabsContainer field; the Friends tab cannot be added.");
 
                     return;
                 }
 
-                if (!(tabsField.GetValue(window.Value) is TabContainer tabs))
+                if (!(tabsField.GetValue(window) is TabContainer tabs))
                 {
                     return;
                 }
 
-                tabs.AddTab("Captain Party".AsLoc(), m_content.Root, null, null, false, true, false, null);
+                tabs.AddTab("Friends".AsLoc(), m_content.Root, null, null, false, true, false, null);
 
                 m_injected = true;
+                m_tabs = tabs;
+                m_window = window;
 
-                Log.Info("CaptainParty: added the trade tab to the trading dock window.");
+                Log.Info("CaptainParty: added the Friends tab to the trade window.");
             }
             catch (Exception ex)
             {
