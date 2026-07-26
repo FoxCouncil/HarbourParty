@@ -49,6 +49,16 @@ namespace CaptainParty.Sync
         private static int s_saveAffectingCommands;
 
         /// <summary>
+        /// Where processed commands are forwarded for networking, when a session is running.
+        /// </summary>
+        /// <remarks>
+        /// Routing through the tap rather than adding a second subscriber avoids putting another object into the
+        /// save file: <see cref="IInputScheduler.OnCommandProcessed"/> is a saveable event, and this class is
+        /// already shaped to survive that. Invoked on the simulation thread.
+        /// </remarks>
+        public static Action<IInputCommand> OutboundSink;
+
+        /// <summary>
         /// Attaches a tap to the command bus. Safe to call again after a load; the previous instance's
         /// subscription is restored from the save and the accumulated stats carry on.
         /// </summary>
@@ -73,6 +83,8 @@ namespace CaptainParty.Sync
             try
             {
                 record(cmd);
+
+                OutboundSink?.Invoke(cmd);
             }
             catch (Exception ex)
             {

@@ -5,7 +5,7 @@
 	"description": "Play Captain of Industry with friends on a local network.",
 	"authors": ["Fox"],
 	"min_game_version": "0.8.6",
-	"primary_dlls": ["CaptainParty.dll"],
+	"primary_dlls": ["CaptainParty.Protocol.dll", "CaptainParty.dll"],
 	"non_locking_dll_load": true,
 	"can_add_to_saved_game": true
 }

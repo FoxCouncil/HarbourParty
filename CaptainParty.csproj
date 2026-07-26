@@ -140,6 +140,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="CaptainParty.Protocol\CaptainParty.Protocol.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <None Include="manifest.json" />
   </ItemGroup>
 
@@ -148,8 +152,17 @@
     touches anything outside the repo.
   -->
   <Target Name="DeployToGame" AfterTargets="Build" Condition="'$(DeployToGame)' == 'true'">
+    <!--
+      Every DLL in the output ships, not just this project's: the mod now depends on CaptainParty.Protocol, and
+      manifest.json must list it first because non_locking_dll_load does not resolve dependencies automatically.
+    -->
+    <ItemGroup>
+      <DeployFile Include="$(TargetDir)*.dll" />
+      <DeployFile Include="manifest.json" />
+    </ItemGroup>
+
     <MakeDir Directories="$(CoiModDeployDir)" />
-    <Copy SourceFiles="$(TargetPath);manifest.json" DestinationFolder="$(CoiModDeployDir)" />
+    <Copy SourceFiles="@(DeployFile)" DestinationFolder="$(CoiModDeployDir)" />
     <Message Importance="high" Text="CaptainParty deployed to $(CoiModDeployDir)" />
   </Target>
 

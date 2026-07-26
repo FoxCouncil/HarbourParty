@@ -1,10 +1,14 @@
+using System;
 using CaptainParty.Sync;
+using CaptainParty.Ui;
 using Mafi;
 using Mafi.Collections;
 using Mafi.Core.Game;
+using Mafi.Core.GameLoop;
 using Mafi.Core.Input;
 using Mafi.Core.Mods;
 using Mafi.Core.Prototypes;
+using Mafi.Unity.UiToolkit;
 
 namespace CaptainParty
 {
@@ -25,6 +29,9 @@ namespace CaptainParty
         public Option<IConfig> ModConfig { get; set; }
 
         public ModJsonConfig JsonConfig { get; }
+
+        private PartyService m_partyService;
+        private PartyWindow m_partyWindow;
 
         public CaptainPartyMod(ModManifest manifest)
         {
@@ -57,6 +64,53 @@ namespace CaptainParty
             var serializer = new CommandSerializer(resolver.Resolve<SpecialSerializerFactories>());
 
             CommandTap.Attach(resolver.Resolve<IInputScheduler>(), serializer);
+
+            var gameLoop = resolver.Resolve<IGameLoopEvents>();
+
+            // The real game version, not the mod's: two peers on different game builds diverge immediately, and
+            // rejecting that at the handshake is the entire point of the field.
+            m_partyService = new PartyService(serializer, gameLoop, GameVersion.FULL_VERSION, buildModSetFingerprint(resolver));
+
+            tryCreateUi(resolver, gameLoop);
+        }
+
+        /// <summary>
+        /// Builds the UI only when one exists.
+        /// </summary>
+        /// <remarks>
+        /// This mod is not UI-only (the netcode belongs to the simulation), so it is also instantiated in headless
+        /// games such as determinism verification. There is no <see cref="UiRoot"/> there, and the failure must be
+        /// a skipped panel rather than a crashed game.
+        /// </remarks>
+        private void tryCreateUi(DependencyResolver resolver, IGameLoopEvents gameLoop)
+        {
+            try
+            {
+                var uiRoot = resolver.Resolve<UiRoot>();
+
+                if (uiRoot == null)
+                {
+                    Log.Info("CaptainParty: no UI root, running headless without the party panel.");
+
+                    return;
+                }
+
+                m_partyWindow = new PartyWindow(m_partyService, uiRoot, gameLoop);
+            }
+            catch (Exception ex)
+            {
+                Log.Info($"CaptainParty: party panel not created ({ex.GetType().Name}: {ex.Message}). This is expected in a headless game.");
+            }
+        }
+
+        /// <summary>
+        /// Identifies the active mod set so mismatched peers are rejected at the handshake instead of desyncing
+        /// later. Only this mod's identity for now; it must grow to cover every loaded mod before the check is
+        /// actually trustworthy.
+        /// </summary>
+        private string buildModSetFingerprint(DependencyResolver resolver)
+        {
+            return $"{Manifest.Id}@{Manifest.Version}";
         }
 
         public void MigrateJsonConfig(VersionSlim savedVersion, Dict<string, object> savedValues)
@@ -65,6 +119,10 @@ namespace CaptainParty
 
         public void Dispose()
         {
+            m_partyService?.Shutdown();
+            m_partyService = null;
+            m_partyWindow = null;
+
             Log.Info(CommandTap.BuildReport());
         }
     }
