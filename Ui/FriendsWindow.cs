@@ -40,15 +40,14 @@ namespace CaptainParty.Ui
 
             m_window = new Window("Trade with Friends".AsLoc(), false);
             m_window.MakeMovableAndEnablePositionSaving();
-            // Per the Window docs: WindowSize sets the MAXIMUM size, and content that exceeds it must live in a
-            // scroller or it spills outside the frame - which is exactly what happened when this content grew
-            // past a fixed 620px height. Height is a screen percentage so the window still fits small displays.
-            m_window.WindowSize(520, Percent.FromFloat(0.7f));
+            // Content goes into Body, not into the window itself. Window.Add appends a sibling of the frame, so
+            // everything added that way renders outside and below it - which is what kept happening. The game's
+            // own windows all use Body.Add.
+            // Sizing follows the same pattern the game uses: a max width in px, height driven by content, and a
+            // percentage cap so the window still fits on small screens.
+            m_window.WindowSize(520.px(), Px.Auto).WindowMaxHeight(Percent.Eighty);
 
-            var scroller = new ScrollColumn();
-            scroller.Add(m_content.Root);
-
-            m_window.Add(scroller);
+            m_window.Body.Add(m_content.Root);
 
             gameLoop.RenderUpdate.AddNonSaveable(this, onRenderUpdate);
 
