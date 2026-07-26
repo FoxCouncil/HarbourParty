@@ -33,6 +33,25 @@ namespace CaptainParty.Sync
     [GenerateSerializer]
     public sealed partial class CommandTap
     {
+        /// <summary>
+        /// Written by hand, not generated.
+        /// </summary>
+        /// <remarks>
+        /// <see cref="GenerateSerializer"/> is a build-time generator inside the game's own build: every class
+        /// marked with it ships with these two static methods already emitted. A mod built with a plain compiler
+        /// gets no such generation, so the attribute alone leaves the type unserializable and every save fails
+        /// with "Failed to create generic serializer". Since this class deliberately keeps all state in statics,
+        /// there is nothing to write and nothing to restore.
+        /// </remarks>
+        public static void Serialize(CommandTap value, BlobWriter writer)
+        {
+        }
+
+        public static CommandTap Deserialize(BlobReader reader)
+        {
+            return new CommandTap();
+        }
+
         private sealed class CmdTypeStats
         {
             public int Count;
