@@ -29,8 +29,8 @@ namespace CaptainParty.Ui
         private readonly Label m_ourRequestsLabel;
         private readonly Label m_partnerRequestsLabel;
         private readonly Label m_activityLabel;
-        private readonly TextField m_productField;
-        private readonly TextField m_quantityField;
+        private TextField m_productField;
+        private TextField m_quantityField;
         private readonly Label m_resultLabel;
 
         public UiComponent Root => m_root;
@@ -40,34 +40,77 @@ namespace CaptainParty.Ui
             m_service = service;
             m_protosDb = protosDb;
 
-            m_root = new Column(10);
+            m_root = new Column(12);
+            m_root.Padding(12);
 
             m_statusLabel = new Label("Looking for captains...".AsLoc());
-            m_ourRequestsLabel = new Label("You are not asking for anything yet.".AsLoc());
-            m_partnerRequestsLabel = new Label("No partners.".AsLoc());
+            m_ourRequestsLabel = new Label("Nothing requested yet.".AsLoc());
+            m_partnerRequestsLabel = new Label("No partners connected.".AsLoc());
             m_activityLabel = new Label("".AsLoc());
             m_resultLabel = new Label("".AsLoc());
 
+            m_root.Add(m_statusLabel);
+
+            // Each section is a panel so the window reads as three distinct areas rather than one run-on column
+            // of unstyled text.
+            m_root.Add(section("What you want", m_ourRequestsLabel));
+            m_root.Add(section("What your friends want", m_partnerRequestsLabel));
+            m_root.Add(buildComposer());
+            m_root.Add(section("Recent activity", m_activityLabel));
+        }
+
+        private UiComponent section(string title, UiComponent body)
+        {
+            var panel = new Panel(false);
+            panel.Padding(10);
+
+            var column = new Column(6);
+            column.Add(new Title(title.AsLoc()));
+            column.Add(body);
+
+            panel.Add(column);
+
+            return panel;
+        }
+
+        /// <summary>
+        /// The product/amount entry and its two actions.
+        /// </summary>
+        /// <remarks>
+        /// The fields are given explicit widths: without one a TextField stretches to fill whatever it is inside,
+        /// which in a floating window means running off the edge of the screen.
+        /// </remarks>
+        private UiComponent buildComposer()
+        {
+            var panel = new Panel(false);
+            panel.Padding(10);
+
+            var column = new Column(6);
+            column.Add(new Title("Send or request".AsLoc()));
+
             m_productField = new TextField();
-            m_productField.Placeholder("product (e.g. Wood)".AsLoc());
+            m_productField.Placeholder("product, e.g. Wood".AsLoc());
+            m_productField.Width(220);
 
             m_quantityField = new TextField();
             m_quantityField.Placeholder("amount".AsLoc());
+            m_quantityField.Width(90);
 
-            var buttons = new Row(8);
-            buttons.Add(new ButtonText("Request".AsLoc(), onRequestClicked));
-            buttons.Add(new ButtonText("Send".AsLoc(), onSendClicked));
+            var entryRow = new Row(8);
+            entryRow.Add(m_productField);
+            entryRow.Add(m_quantityField);
 
-            m_root.Add(m_statusLabel);
-            m_root.Add(new Label("What you want:".AsLoc()));
-            m_root.Add(m_ourRequestsLabel);
-            m_root.Add(new Label("What your partners want:".AsLoc()));
-            m_root.Add(m_partnerRequestsLabel);
-            m_root.Add(m_productField);
-            m_root.Add(m_quantityField);
-            m_root.Add(buttons);
-            m_root.Add(m_resultLabel);
-            m_root.Add(m_activityLabel);
+            var buttonRow = new Row(8);
+            buttonRow.Add(new ButtonText("Request".AsLoc(), onRequestClicked));
+            buttonRow.Add(new ButtonText("Send".AsLoc(), onSendClicked));
+
+            column.Add(entryRow);
+            column.Add(buttonRow);
+            column.Add(m_resultLabel);
+
+            panel.Add(column);
+
+            return panel;
         }
 
         /// <summary>
