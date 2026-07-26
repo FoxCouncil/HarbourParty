@@ -106,28 +106,27 @@ namespace CaptainParty.Ui
         }
 
         /// <summary>
-        /// A titled block of content.
+        /// A titled section, drawn as the game's own collapsible panel.
         /// </summary>
         /// <remarks>
-        /// Plain containers rather than <c>PanelWithHeader</c>/<c>PanelRow</c>: those are built to sit inside the
-        /// game's own panel hosts and, dropped into a free-floating window, they laid themselves out beyond its
-        /// frame - the window rendered empty with all the content spilling underneath it.
+        /// Content goes to <c>Body</c>, not to the panel itself - the same distinction as
+        /// <see cref="Window.Body"/>. Adding straight to the panel puts children outside its frame, which is what
+        /// made these look broken the first time they were tried.
         /// </remarks>
         private UiComponent sectionWith(LocStrFormatted title, UiComponent body)
         {
-            var column = new Column(4);
+            var panel = new PanelWithHeader(title);
 
-            column.Add(new Title(title));
-            column.Add(body);
+            panel.BodyAdd(body);
 
-            return column;
+            return panel;
         }
 
         private UiComponent buildComposer()
         {
-            var column = new Column(6);
+            var panel = new PanelWithHeader("Send or request goods".AsLoc());
 
-            column.Add(new Title("Send or request goods".AsLoc()));
+            var column = new Column(6);
 
             var entryRow = new Row(6);
             entryRow.AlignItemsCenter();
@@ -143,7 +142,9 @@ namespace CaptainParty.Ui
             column.Add(buttonRow);
             column.Add(m_resultLabel);
 
-            return column;
+            panel.BodyAdd(column);
+
+            return panel;
         }
 
         /// <summary>
@@ -157,6 +158,7 @@ namespace CaptainParty.Ui
         {
             var row = new Row(6);
             row.AlignItemsCenter();
+            row.Fill();
 
             if (product != null)
             {
@@ -165,10 +167,15 @@ namespace CaptainParty.Ui
 
             var name = product?.Strings.Name.TranslatedString ?? productId;
 
-            row.Add(new Label($"{quantity}  {name}".AsLoc()));
+            var nameLabel = new Label($"{quantity}  {name}".AsLoc());
+            nameLabel.FlexGrow(1, Percent.Zero);
+
+            row.Add(nameLabel);
 
             if (!string.IsNullOrEmpty(note))
             {
+                // Pushed to the far edge by the label above growing into the gap, which is how the game's own
+                // rows put a value on the right.
                 var noteLabel = new Label(note.AsLoc());
                 noteLabel.TinyFontSize();
 
