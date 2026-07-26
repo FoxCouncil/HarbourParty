@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!--
+      netstandard2.1 so the mod (which runs on the game's Unity/Mono runtime) and the test peer (which runs on
+      a modern .NET console runtime) can both reference this exact assembly.
+
+      Nothing in this project may reference Unity or the Mafi assemblies. That is what lets the test peer exist
+      without the game, and it keeps the transport testable on its own.
+    -->
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+  </PropertyGroup>
+
+</Project>

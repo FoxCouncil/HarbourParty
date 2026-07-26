@@ -1,0 +1,295 @@
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using CaptainParty.Protocol;
+
+namespace CaptainParty.TestPeer
+{
+    /// <summary>
+    /// A stand-in party member: speaks the protocol, but has no simulation behind it.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// This exists so the transport, handshake, relay and turn barrier can be exercised without launching two
+    /// copies of Captain of Industry, which turns a multi-minute test into a couple of seconds.
+    /// </para>
+    /// <para>
+    /// What it can prove: framing, handshake and rejection, per-turn exchange, relaying, and that the turn barrier
+    /// blocks when a peer stops reporting. What it explicitly cannot prove: determinism. It has no sim, so the
+    /// state hashes it sends are synthetic and agreement between them means nothing. Catching real desyncs needs
+    /// two actual games.
+    /// </para>
+    /// </remarks>
+    public static class Program
+    {
+        private const int TURN_INTERVAL_MS = 200;
+
+        public static int Main(string[] args)
+        {
+            var options = TestPeerOptions.Parse(args);
+
+            if (options == null)
+            {
+                printUsage();
+
+                return 1;
+            }
+
+            var session = new PartySession
+            {
+                LocalPeerName = options.Name,
+                GameVersion = options.GameVersion,
+                ModSetFingerprint = options.ModSetFingerprint
+            };
+
+            if (options.IsHost)
+            {
+                Console.WriteLine($"Hosting on port {options.Port} as '{options.Name}'.");
+                session.StartHost(options.Port);
+            }
+            else
+            {
+                Console.WriteLine($"Joining {options.Host}:{options.Port} as '{options.Name}'.");
+                session.StartClient(options.Host, options.Port);
+            }
+
+            var cancelled = false;
+
+            Console.CancelKeyPress += (_, e) =>
+            {
+                e.Cancel = true;
+                cancelled = true;
+            };
+
+            run(session, options, () => cancelled);
+
+            session.Shutdown("test peer exiting");
+
+            Console.WriteLine("Stopped.");
+
+            return 0;
+        }
+
+        private static void run(PartySession session, TestPeerOptions options, Func<bool> isCancelled)
+        {
+            var turn = 0;
+            var lastStatus = string.Empty;
+            var totalReceived = 0;
+            var totalSent = 0;
+
+            while (!isCancelled())
+            {
+                session.Poll();
+
+                if (session.StatusMessage != lastStatus)
+                {
+                    lastStatus = session.StatusMessage;
+
+                    Console.WriteLine($"[session] {lastStatus}");
+                }
+
+                if (session.State == SessionState.Faulted)
+                {
+                    Console.WriteLine("[session] faulted, giving up.");
+
+                    return;
+                }
+
+                InboundCommands inbound;
+
+                while ((inbound = session.TryTakeCommands()) != null)
+                {
+                    totalReceived += inbound.Payloads.Count;
+
+                    Console.WriteLine($"[recv] turn {inbound.Turn} from peer #{inbound.OriginPeerId}: {inbound.Payloads.Count} command(s), {totalBytes(inbound.Payloads)} B total");
+
+                    foreach (var payload in inbound.Payloads)
+                    {
+                        Console.WriteLine($"         {describePayload(payload)}");
+                    }
+                }
+
+                // Only participate in turns once actually in a session; before that there is nobody to talk to.
+                if (session.State == SessionState.Connected)
+                {
+                    var payloads = new List<byte[]>();
+
+                    if (options.ChatterEveryTurns > 0 && turn > 0 && turn % options.ChatterEveryTurns == 0)
+                    {
+                        // A synthetic payload. The mod will fail to deserialize this as a real command, which is
+                        // itself worth seeing: it proves bad input surfaces as a handled error rather than a crash.
+                        payloads.Add(makeSyntheticPayload(turn, options.Name));
+                        ++totalSent;
+
+                        Console.WriteLine($"[send] turn {turn}: 1 synthetic command");
+                    }
+
+                    session.SendCommands(turn, payloads);
+                    session.SendTurnEnd(turn, 0);
+
+                    ++turn;
+                }
+
+                Thread.Sleep(TURN_INTERVAL_MS);
+            }
+
+            Console.WriteLine($"[summary] sent {totalSent}, received {totalReceived} command payload(s).");
+        }
+
+        private static int totalBytes(List<byte[]> payloads)
+        {
+            var total = 0;
+
+            foreach (var payload in payloads)
+            {
+                total += payload.Length;
+            }
+
+            return total;
+        }
+
+        /// <summary>
+        /// Payloads are opaque to this program by design, so show a size and a hex preview rather than pretending
+        /// to understand the contents.
+        /// </summary>
+        private static string describePayload(byte[] payload)
+        {
+            var previewLength = Math.Min(24, payload.Length);
+            var hex = BitConverter.ToString(payload, 0, previewLength).Replace("-", " ");
+
+            return $"{payload.Length,5} B  {hex}{(payload.Length > previewLength ? " ..." : string.Empty)}";
+        }
+
+        private static byte[] makeSyntheticPayload(int turn, string name)
+        {
+            var writer = new WireWriter();
+
+            writer.WriteString($"synthetic from {name}");
+            writer.WriteInt32(turn);
+
+            return writer.ToArray();
+        }
+
+        private static void printUsage()
+        {
+            Console.WriteLine("CaptainParty test peer");
+            Console.WriteLine();
+            Console.WriteLine("  --host [port]              Listen for a peer.");
+            Console.WriteLine("  --join <address> [port]    Connect to a host.");
+            Console.WriteLine("  --name <name>              Peer name shown to the other side.");
+            Console.WriteLine("  --game-version <v>         Reported game version; must match the host's.");
+            Console.WriteLine("  --mod-set <fingerprint>    Reported mod set; must match the host's.");
+            Console.WriteLine("  --chatter <n>              Send a synthetic command every n turns (0 = never).");
+            Console.WriteLine();
+            Console.WriteLine($"Default port is {ProtocolConstants.DEFAULT_PORT}.");
+        }
+    }
+
+    public sealed class TestPeerOptions
+    {
+        public bool IsHost;
+        public string Host = "127.0.0.1";
+        public int Port = ProtocolConstants.DEFAULT_PORT;
+        public string Name = "TestPeer";
+        public string GameVersion = string.Empty;
+        public string ModSetFingerprint = string.Empty;
+        public int ChatterEveryTurns;
+
+        public static TestPeerOptions Parse(string[] args)
+        {
+            var options = new TestPeerOptions();
+            var modeChosen = false;
+
+            for (var i = 0; i < args.Length; ++i)
+            {
+                switch (args[i])
+                {
+                    case "--host":
+                    {
+                        options.IsHost = true;
+                        modeChosen = true;
+
+                        if (i + 1 < args.Length && int.TryParse(args[i + 1], out var port))
+                        {
+                            options.Port = port;
+                            ++i;
+                        }
+                    }
+                    break;
+
+                    case "--join":
+                    {
+                        options.IsHost = false;
+                        modeChosen = true;
+
+                        if (i + 1 >= args.Length)
+                        {
+                            return null;
+                        }
+
+                        options.Host = args[++i];
+
+                        if (i + 1 < args.Length && int.TryParse(args[i + 1], out var port))
+                        {
+                            options.Port = port;
+                            ++i;
+                        }
+                    }
+                    break;
+
+                    case "--name":
+                    {
+                        if (i + 1 >= args.Length)
+                        {
+                            return null;
+                        }
+
+                        options.Name = args[++i];
+                    }
+                    break;
+
+                    case "--game-version":
+                    {
+                        if (i + 1 >= args.Length)
+                        {
+                            return null;
+                        }
+
+                        options.GameVersion = args[++i];
+                    }
+                    break;
+
+                    case "--mod-set":
+                    {
+                        if (i + 1 >= args.Length)
+                        {
+                            return null;
+                        }
+
+                        options.ModSetFingerprint = args[++i];
+                    }
+                    break;
+
+                    case "--chatter":
+                    {
+                        if (i + 1 >= args.Length || !int.TryParse(args[i + 1], out var every))
+                        {
+                            return null;
+                        }
+
+                        options.ChatterEveryTurns = every;
+                        ++i;
+                    }
+                    break;
+
+                    default:
+                    {
+                        return null;
+                    }
+                }
+            }
+
+            return modeChosen ? options : null;
+        }
+    }
+}

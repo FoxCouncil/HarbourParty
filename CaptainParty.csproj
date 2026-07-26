@@ -7,6 +7,12 @@
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <EnableDefaultNoneItems>false</EnableDefaultNoneItems>
+
+    <!--
+      This project sits at the repository root, so its default **/*.cs glob would otherwise swallow the sibling
+      projects' sources and their generated obj/ files (which produces duplicate-assembly-attribute errors).
+    -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);CaptainParty.Protocol\**;CaptainParty.TestPeer\**</DefaultItemExcludes>
   </PropertyGroup>
 
   <!--

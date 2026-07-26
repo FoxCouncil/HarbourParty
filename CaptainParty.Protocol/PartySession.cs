@@ -1,0 +1,567 @@
+using System;
+using System.Collections.Generic;
+using System.Net;
+using System.Net.Sockets;
+using System.Threading;
+
+namespace CaptainParty.Protocol
+{
+    public enum SessionRole
+    {
+        None,
+        Host,
+        Client
+    }
+
+    public enum SessionState
+    {
+        Idle,
+        Listening,
+        Connecting,
+        Connected,
+        Faulted
+    }
+
+    /// <summary>
+    /// Describes what arrived from the network, in the order it should be applied.
+    /// </summary>
+    public sealed class InboundCommands
+    {
+        public int Turn;
+        public int OriginPeerId;
+        public List<byte[]> Payloads;
+    }
+
+    /// <summary>
+    /// Owns the network side of a party: listening or connecting, the handshake, and per-turn message exchange.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Deliberately knows nothing about Captain of Industry. It moves opaque payloads and enforces the turn
+    /// barrier; deciding what a payload means, and when a turn may advance, belongs to the caller.
+    /// </para>
+    /// <para>
+    /// The host is authoritative for peer ids and relays every peer's commands to every other peer, so a client
+    /// only needs one connection. With the two-player case this is barely more than a direct link, but it keeps
+    /// the shape right for more peers later.
+    /// </para>
+    /// </remarks>
+    public sealed class PartySession : IDisposable
+    {
+        private readonly object m_lock = new object();
+        private readonly List<PeerLink> m_peers = new List<PeerLink>();
+        private readonly Queue<InboundCommands> m_readyCommands = new Queue<InboundCommands>();
+
+        /// <summary>Turns each peer has declared finished, keyed by peer id.</summary>
+        private readonly Dictionary<int, int> m_peerTurnEnd = new Dictionary<int, int>();
+
+        private readonly Dictionary<int, long> m_peerStateHash = new Dictionary<int, long>();
+
+        private TcpListener m_listener;
+        private Thread m_acceptThread;
+        private volatile bool m_running;
+        private int m_nextPeerId = 1;
+
+        public SessionRole Role { get; private set; } = SessionRole.None;
+
+        public SessionState State { get; private set; } = SessionState.Idle;
+
+        public string StatusMessage { get; private set; } = "Not connected";
+
+        /// <summary>Our own id. The host is always 0; clients are assigned during the handshake.</summary>
+        public int LocalPeerId { get; private set; }
+
+        public string LocalPeerName { get; set; } = Environment.MachineName;
+
+        /// <summary>Identity this peer requires of anyone joining. Set by the caller before hosting or joining.</summary>
+        public string GameVersion { get; set; } = string.Empty;
+
+        public string ModSetFingerprint { get; set; } = string.Empty;
+
+        public int PeerCount
+        {
+            get
+            {
+                lock (m_lock)
+                {
+                    return m_peers.Count;
+                }
+            }
+        }
+
+        public IReadOnlyList<string> DescribePeers()
+        {
+            lock (m_lock)
+            {
+                var described = new List<string>();
+
+                foreach (var peer in m_peers)
+                {
+                    described.Add($"#{peer.PeerId} {peer.PeerName ?? "?"} ({peer.RemoteEndPoint}){(peer.IsConnected ? string.Empty : " [lost]")}");
+                }
+
+                return described;
+            }
+        }
+
+        public void StartHost(int port = ProtocolConstants.DEFAULT_PORT)
+        {
+            Shutdown();
+
+            Role = SessionRole.Host;
+            LocalPeerId = 0;
+            m_running = true;
+
+            try
+            {
+                m_listener = new TcpListener(IPAddress.Any, port);
+                m_listener.Start();
+
+                State = SessionState.Listening;
+                StatusMessage = $"Listening on port {port}";
+
+                m_acceptThread = new Thread(acceptLoop)
+                {
+                    IsBackground = true,
+                    Name = "CaptainParty accept"
+                };
+
+                m_acceptThread.Start();
+            }
+            catch (Exception ex)
+            {
+                State = SessionState.Faulted;
+                StatusMessage = $"Could not listen on port {port}: {ex.Message}";
+            }
+        }
+
+        public void StartClient(string host, int port = ProtocolConstants.DEFAULT_PORT)
+        {
+            Shutdown();
+
+            Role = SessionRole.Client;
+            m_running = true;
+            State = SessionState.Connecting;
+            StatusMessage = $"Connecting to {host}:{port}";
+
+            // Connecting blocks, and on a wrong address it blocks for a long time. Doing it on a worker keeps the
+            // caller (the game's main thread, in the mod's case) responsive.
+            var thread = new Thread(() => connect(host, port))
+            {
+                IsBackground = true,
+                Name = "CaptainParty connect"
+            };
+
+            thread.Start();
+        }
+
+        private void connect(string host, int port)
+        {
+            try
+            {
+                var client = new TcpClient();
+                client.Connect(host, port);
+
+                var link = new PeerLink(client);
+
+                var hello = new HelloMessage
+                {
+                    ProtocolVersion = ProtocolConstants.PROTOCOL_VERSION,
+                    PeerName = LocalPeerName,
+                    GameVersion = GameVersion,
+                    ModSetFingerprint = ModSetFingerprint
+                };
+
+                link.Send(hello.Serialize());
+
+                lock (m_lock)
+                {
+                    m_peers.Add(link);
+                }
+
+                StatusMessage = $"Connected to {host}:{port}, waiting for welcome";
+            }
+            catch (Exception ex)
+            {
+                State = SessionState.Faulted;
+                StatusMessage = $"Could not connect to {host}:{port}: {ex.Message}";
+            }
+        }
+
+        private void acceptLoop()
+        {
+            while (m_running)
+            {
+                try
+                {
+                    var client = m_listener.AcceptTcpClient();
+                    var link = new PeerLink(client);
+
+                    lock (m_lock)
+                    {
+                        m_peers.Add(link);
+                    }
+
+                    // The id is assigned only after the Hello is validated, so a rejected peer never occupies one.
+                    StatusMessage = $"Peer connecting from {link.RemoteEndPoint}";
+                }
+                catch (SocketException)
+                {
+                    // Listener stopped, or the accept was interrupted by shutdown.
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    StatusMessage = $"Accept failed: {ex.Message}";
+
+                    return;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Drains every peer's inbound queue and updates session state. Must be called regularly from the thread
+        /// that owns the game state; nothing else in this class touches the caller's world.
+        /// </summary>
+        public void Poll()
+        {
+            lock (m_lock)
+            {
+                for (var i = m_peers.Count - 1; i >= 0; --i)
+                {
+                    var peer = m_peers[i];
+
+                    object message;
+
+                    while ((message = peer.TryDequeue()) != null)
+                    {
+                        handleMessage(peer, message);
+                    }
+
+                    // A deliberate close carries the interesting reason, so it is reported instead of the generic
+                    // "connection lost" that follows it.
+                    if (peer.ClosingReason != null)
+                    {
+                        if (peer.IsCloseDue)
+                        {
+                            StatusMessage = peer.ClosingReason;
+
+                            dropPeer(peer, i);
+                        }
+
+                        continue;
+                    }
+
+                    if (!peer.IsConnected)
+                    {
+                        // An empty fault reason means an ordinary disconnect; do not overwrite a more useful
+                        // message with a blank one.
+                        if (!string.IsNullOrEmpty(peer.FaultReason))
+                        {
+                            StatusMessage = $"Peer {peer.PeerName ?? peer.RemoteEndPoint} lost: {peer.FaultReason}";
+                        }
+
+                        dropPeer(peer, i);
+                    }
+                }
+            }
+        }
+
+        private void dropPeer(PeerLink peer, int index)
+        {
+            peer.Dispose();
+            m_peers.RemoveAt(index);
+
+            if (peer.PeerId >= 0)
+            {
+                m_peerTurnEnd.Remove(peer.PeerId);
+                m_peerStateHash.Remove(peer.PeerId);
+            }
+        }
+
+        private void handleMessage(PeerLink peer, object message)
+        {
+            switch (message)
+            {
+                case HelloMessage hello:
+                {
+                    handleHello(peer, hello);
+
+                    break;
+                }
+
+                case WelcomeMessage welcome:
+                {
+                    if (welcome.Accepted)
+                    {
+                        LocalPeerId = welcome.AssignedPeerId;
+                        State = SessionState.Connected;
+                        StatusMessage = $"Joined as peer #{LocalPeerId}";
+                    }
+                    else
+                    {
+                        State = SessionState.Faulted;
+                        StatusMessage = $"Rejected by host: {welcome.RejectReason}";
+                    }
+
+                    break;
+                }
+
+                case CommandsMessage commands:
+                {
+                    m_readyCommands.Enqueue(new InboundCommands
+                    {
+                        Turn = commands.Turn,
+                        OriginPeerId = commands.OriginPeerId,
+                        Payloads = commands.Payloads
+                    });
+
+                    // A host is a relay as well as a participant: everyone must see everyone's commands.
+                    if (Role == SessionRole.Host)
+                    {
+                        relayToOthers(peer, commands.Serialize());
+                    }
+
+                    break;
+                }
+
+                case TurnEndMessage turnEnd:
+                {
+                    m_peerTurnEnd[turnEnd.PeerId] = turnEnd.Turn;
+                    m_peerStateHash[turnEnd.PeerId] = turnEnd.StateHash;
+
+                    if (Role == SessionRole.Host)
+                    {
+                        relayToOthers(peer, turnEnd.Serialize());
+                    }
+
+                    break;
+                }
+
+                case PingMessage ping when !ping.IsReply:
+                {
+                    peer.Send(new PingMessage { SentTicks = ping.SentTicks, IsReply = true }.Serialize());
+
+                    break;
+                }
+
+                case ByeMessage bye:
+                {
+                    StatusMessage = $"Peer {peer.PeerName ?? peer.RemoteEndPoint} left: {bye.Reason}";
+
+                    peer.Dispose();
+
+                    break;
+                }
+            }
+        }
+
+        private void handleHello(PeerLink peer, HelloMessage hello)
+        {
+            if (Role != SessionRole.Host)
+            {
+                return;
+            }
+
+            var reject = validateHello(hello);
+
+            if (reject != null)
+            {
+                peer.Send(new WelcomeMessage { Accepted = false, RejectReason = reject }.Serialize());
+                peer.ScheduleClose($"Rejected {hello.PeerName}: {reject}", TimeSpan.FromMilliseconds(750));
+
+                StatusMessage = $"Rejected {hello.PeerName}: {reject}";
+
+                return;
+            }
+
+            peer.PeerId = m_nextPeerId++;
+            peer.PeerName = hello.PeerName;
+
+            peer.Send(new WelcomeMessage
+            {
+                Accepted = true,
+                RejectReason = string.Empty,
+                AssignedPeerId = peer.PeerId,
+                StartTurn = 0
+            }.Serialize());
+
+            State = SessionState.Connected;
+            StatusMessage = $"{hello.PeerName} joined as peer #{peer.PeerId}";
+        }
+
+        /// <summary>
+        /// Everything here is a hard mismatch rather than a warning: lockstep assumes both sides run the same
+        /// program, and letting a mismatched peer in only converts an immediate clear error into a desync later.
+        /// </summary>
+        private string validateHello(HelloMessage hello)
+        {
+            if (hello.ProtocolVersion != ProtocolConstants.PROTOCOL_VERSION)
+            {
+                return $"protocol version {hello.ProtocolVersion} does not match host's {ProtocolConstants.PROTOCOL_VERSION}";
+            }
+
+            if (!string.IsNullOrEmpty(GameVersion) && !string.IsNullOrEmpty(hello.GameVersion) && hello.GameVersion != GameVersion)
+            {
+                return $"game version '{hello.GameVersion}' does not match host's '{GameVersion}'";
+            }
+
+            if (!string.IsNullOrEmpty(ModSetFingerprint) && !string.IsNullOrEmpty(hello.ModSetFingerprint) && hello.ModSetFingerprint != ModSetFingerprint)
+            {
+                return "active mod set does not match the host's";
+            }
+
+            return null;
+        }
+
+        private void relayToOthers(PeerLink origin, byte[] frame)
+        {
+            foreach (var peer in m_peers)
+            {
+                if (!ReferenceEquals(peer, origin) && peer.PeerId >= 0)
+                {
+                    peer.Send(frame);
+                }
+            }
+        }
+
+        public void SendCommands(int turn, List<byte[]> payloads)
+        {
+            var frame = new CommandsMessage
+            {
+                Turn = turn,
+                OriginPeerId = LocalPeerId,
+                Payloads = payloads
+            }.Serialize();
+
+            broadcast(frame);
+        }
+
+        public void SendTurnEnd(int turn, long stateHash)
+        {
+            var frame = new TurnEndMessage
+            {
+                Turn = turn,
+                PeerId = LocalPeerId,
+                StateHash = stateHash
+            }.Serialize();
+
+            broadcast(frame);
+        }
+
+        private void broadcast(byte[] frame)
+        {
+            lock (m_lock)
+            {
+                foreach (var peer in m_peers)
+                {
+                    peer.Send(frame);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Takes the next batch of received commands, or null when none are pending.
+        /// </summary>
+        public InboundCommands TryTakeCommands()
+        {
+            lock (m_lock)
+            {
+                return m_readyCommands.Count > 0 ? m_readyCommands.Dequeue() : null;
+            }
+        }
+
+        /// <summary>
+        /// Whether every connected peer has declared the given turn finished. The caller must not simulate past a
+        /// turn until this is true, or the peers will diverge.
+        /// </summary>
+        public bool AllPeersEndedTurn(int turn)
+        {
+            lock (m_lock)
+            {
+                foreach (var peer in m_peers)
+                {
+                    if (peer.PeerId < 0)
+                    {
+                        // Still mid-handshake, so it owes us nothing yet.
+                        continue;
+                    }
+
+                    if (!m_peerTurnEnd.TryGetValue(peer.PeerId, out var ended) || ended < turn)
+                    {
+                        return false;
+                    }
+                }
+
+                return true;
+            }
+        }
+
+        /// <summary>
+        /// Returns the peer id whose state hash disagrees with the given local hash, or -1 when all agree. Peers
+        /// that reported 0 are treated as "did not compute one" and skipped.
+        /// </summary>
+        public int FindDesyncedPeer(long localHash)
+        {
+            if (localHash == 0)
+            {
+                return -1;
+            }
+
+            lock (m_lock)
+            {
+                foreach (var entry in m_peerStateHash)
+                {
+                    if (entry.Value != 0 && entry.Value != localHash)
+                    {
+                        return entry.Key;
+                    }
+                }
+
+                return -1;
+            }
+        }
+
+        public void Shutdown(string reason = "session ended")
+        {
+            m_running = false;
+
+            lock (m_lock)
+            {
+                foreach (var peer in m_peers)
+                {
+                    if (peer.IsConnected)
+                    {
+                        peer.Send(new ByeMessage { Reason = reason }.Serialize());
+                    }
+
+                    peer.Dispose();
+                }
+
+                m_peers.Clear();
+                m_peerTurnEnd.Clear();
+                m_peerStateHash.Clear();
+                m_readyCommands.Clear();
+            }
+
+            try
+            {
+                m_listener?.Stop();
+            }
+            catch (Exception)
+            {
+                // Already stopped.
+            }
+
+            m_listener = null;
+            Role = SessionRole.None;
+            State = SessionState.Idle;
+            StatusMessage = "Not connected";
+        }
+
+        public void Dispose()
+        {
+            Shutdown();
+        }
+    }
+}
