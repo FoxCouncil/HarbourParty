@@ -47,8 +47,6 @@ namespace CaptainParty
             Log.Info("CaptainParty: registering prototypes");
 
             registrator.RegisterAllProducts();
-
-            registrator.RegisterData<CaptainPartyData>();
         }
 
         public void RegisterDependencies(DependencyResolverBuilder depBuilder, ProtosDb protosDb, bool gameWasLoaded)
