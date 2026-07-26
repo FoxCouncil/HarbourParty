@@ -3,6 +3,7 @@ using CaptainParty.Sync;
 using CaptainParty.Ui;
 using Mafi;
 using Mafi.Collections;
+using Mafi.Core;
 using Mafi.Core.Entities;
 using Mafi.Core.Game;
 using Mafi.Core.GameLoop;
@@ -34,6 +35,8 @@ namespace CaptainParty
 
         private PartyService m_partyService;
         private FriendsWindow m_friendsWindow;
+        private IGameLoopEvents m_gameLoop;
+        private DependencyResolver m_resolver;
 
         public CaptainPartyMod(ModManifest manifest)
         {
@@ -61,23 +64,40 @@ namespace CaptainParty
 
         public void Initialize(DependencyResolver resolver, bool gameWasLoaded)
         {
-            var gameLoop = resolver.Resolve<IGameLoopEvents>();
+            // Nothing is resolved here on purpose. IMod.Initialize runs while the game is still being assembled,
+            // and asking the resolver for UI or entity services at that point forces them to be built out of
+            // order - which crashed the game inside TreeHarvesterMbFactory while renderers were still coming up.
+            // Everything is deferred to the first render frame, by which time the world is fully constructed.
+            m_gameLoop = resolver.Resolve<IGameLoopEvents>();
+            m_resolver = resolver;
 
-            // The real game version, not the mod's: two peers on different game builds diverge immediately, and
-            // rejecting that at the handshake is the entire point of the field.
-            m_partyService = new PartyService(resolver.Resolve<ProtosDb>(), new WorldGoods(resolver.Resolve<IEntitiesManager>()), gameLoop, GameVersion.FULL_VERSION, buildModSetFingerprint(resolver));
-
-            tryCreateUi(resolver, gameLoop);
+            m_gameLoop.RenderUpdate.AddNonSaveable(this, onFirstRenderUpdate);
         }
 
         /// <summary>
-        /// Builds the UI only when one exists.
+        /// Builds everything once, on the first rendered frame, then unsubscribes.
         /// </summary>
-        /// <remarks>
-        /// This mod is not UI-only (the netcode belongs to the simulation), so it is also instantiated in headless
-        /// games such as determinism verification. There is no <see cref="UiRoot"/> there, and the failure must be
-        /// a skipped panel rather than a crashed game.
-        /// </remarks>
+        private void onFirstRenderUpdate(GameTime time)
+        {
+            m_gameLoop.RenderUpdate.RemoveNonSaveable(this, onFirstRenderUpdate);
+
+            try
+            {
+                m_partyService = new PartyService(
+                    m_resolver.Resolve<ProtosDb>(),
+                    new WorldGoods(m_resolver.Resolve<IEntitiesManager>()),
+                    m_gameLoop,
+                    GameVersion.FULL_VERSION,
+                    buildModSetFingerprint(m_resolver));
+
+                tryCreateUi(m_resolver, m_gameLoop);
+            }
+            catch (Exception ex)
+            {
+                Log.Warning($"CaptainParty: failed to start ({ex.GetType().Name}: {ex.Message}). The game is unaffected.");
+            }
+        }
+
         private void tryCreateUi(DependencyResolver resolver, IGameLoopEvents gameLoop)
         {
             try
@@ -86,7 +106,7 @@ namespace CaptainParty
 
                 if (uiRoot == null)
                 {
-                    Log.Info("CaptainParty: no UI root, running headless without the party panel.");
+                    Log.Info("CaptainParty: no UI root, running headless without the Friends window.");
 
                     return;
                 }
@@ -95,7 +115,7 @@ namespace CaptainParty
             }
             catch (Exception ex)
             {
-                Log.Info($"CaptainParty: party panel not created ({ex.GetType().Name}: {ex.Message}). This is expected in a headless game.");
+                Log.Info($"CaptainParty: Friends window not created ({ex.GetType().Name}: {ex.Message}). This is expected in a headless game.");
             }
         }
 
