@@ -1,30 +1,65 @@
-﻿using Mafi.Base;
-using Mafi.Core;
 using Mafi;
+using Mafi.Collections;
+using Mafi.Core.Game;
 using Mafi.Core.Mods;
+using Mafi.Core.Prototypes;
 
 namespace CaptainParty
 {
-    public sealed class CaptainPartyMod : DataOnlyMod
+    /// <summary>
+    /// Implements <see cref="IMod"/> directly rather than deriving <see cref="DataOnlyMod"/>: the latter seals
+    /// RegisterDependencies and Initialize, which is where the session/networking services have to be wired up.
+    /// </summary>
+    public sealed class CaptainPartyMod : IMod
     {
-        public override string Name => "Captain Party";
+        public ModManifest Manifest { get; }
 
-        public override int Version => 1;
+        /// <summary>
+        /// False on purpose. The netcode is part of the simulation, so this mod must also be instantiated in
+        /// headless games such as determinism verification.
+        /// </summary>
+        public bool IsUiOnly => false;
 
-        public CaptainPartyMod(CoreMod coreMod, BaseMod baseMod)
+        public Option<IConfig> ModConfig { get; set; }
+
+        public ModJsonConfig JsonConfig { get; }
+
+        public CaptainPartyMod(ModManifest manifest)
         {
-            // You can use Log class for logging. These will be written to the log file
-            // and can be also displayed in the in-game console with command `also_log_to_console`.
-            Log.Info("CaptainPartyMod: constructed");
+            Manifest = manifest;
+            JsonConfig = new ModJsonConfig(this);
+
+            // Log output goes to the game log and can be mirrored to the in-game console with `also_log_to_console`.
+            Log.Info($"CaptainParty {manifest.Version}: constructed");
         }
 
-        public override void RegisterPrototypes(ProtoRegistrator registrator)
+        public void RegisterPrototypes(ProtoRegistrator registrator)
         {
-            Log.Info("CaptainPartyMod: registering prototypes");
+            Log.Info("CaptainParty: registering prototypes");
 
             registrator.RegisterAllProducts();
 
             registrator.RegisterData<CaptainPartyData>();
+        }
+
+        public void RegisterDependencies(DependencyResolverBuilder depBuilder, ProtosDb protosDb, bool gameWasLoaded)
+        {
+        }
+
+        public void EarlyInit(DependencyResolver resolver)
+        {
+        }
+
+        public void Initialize(DependencyResolver resolver, bool gameWasLoaded)
+        {
+        }
+
+        public void MigrateJsonConfig(VersionSlim savedVersion, Dict<string, object> savedValues)
+        {
+        }
+
+        public void Dispose()
+        {
         }
     }
 }

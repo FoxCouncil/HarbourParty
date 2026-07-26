@@ -1,74 +1,147 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net471</TargetFramework>
+    <!-- Captain of Industry 0.8.6 (Update 4.2) ships its assemblies as .NET Standard 2.1 (Unity 6.3). -->
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>latest</LangVersion>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <EnableDefaultNoneItems>false</EnableDefaultNoneItems>
   </PropertyGroup>
 
+  <!--
+    Game location. An explicit COI_ROOT (environment variable or /p:CoiRoot=...) always wins;
+    otherwise probe the usual Steam library locations so a clean checkout builds unattended.
+  -->
+  <PropertyGroup>
+    <CoiRoot Condition="'$(CoiRoot)' == '' And '$(COI_ROOT)' != ''">$(COI_ROOT)</CoiRoot>
+
+    <CoiRoot Condition="'$(CoiRoot)' == '' And Exists('C:\Program Files (x86)\Steam\steamapps\common\Captain of Industry\Captain of Industry_Data\Managed\Mafi.dll')">C:\Program Files (x86)\Steam\steamapps\common\Captain of Industry</CoiRoot>
+    <CoiRoot Condition="'$(CoiRoot)' == '' And Exists('C:\Program Files\Steam\steamapps\common\Captain of Industry\Captain of Industry_Data\Managed\Mafi.dll')">C:\Program Files\Steam\steamapps\common\Captain of Industry</CoiRoot>
+    <CoiRoot Condition="'$(CoiRoot)' == '' And Exists('C:\SteamLibrary\steamapps\common\Captain of Industry\Captain of Industry_Data\Managed\Mafi.dll')">C:\SteamLibrary\steamapps\common\Captain of Industry</CoiRoot>
+    <CoiRoot Condition="'$(CoiRoot)' == '' And Exists('D:\SteamLibrary\steamapps\common\Captain of Industry\Captain of Industry_Data\Managed\Mafi.dll')">D:\SteamLibrary\steamapps\common\Captain of Industry</CoiRoot>
+    <CoiRoot Condition="'$(CoiRoot)' == '' And Exists('E:\SteamLibrary\steamapps\common\Captain of Industry\Captain of Industry_Data\Managed\Mafi.dll')">E:\SteamLibrary\steamapps\common\Captain of Industry</CoiRoot>
+    <CoiRoot Condition="'$(CoiRoot)' == '' And Exists('F:\SteamLibrary\steamapps\common\Captain of Industry\Captain of Industry_Data\Managed\Mafi.dll')">F:\SteamLibrary\steamapps\common\Captain of Industry</CoiRoot>
+    <CoiRoot Condition="'$(CoiRoot)' == '' And Exists('X:\SteamLibrary\steamapps\common\Captain of Industry\Captain of Industry_Data\Managed\Mafi.dll')">X:\SteamLibrary\steamapps\common\Captain of Industry</CoiRoot>
+    <CoiRoot Condition="'$(CoiRoot)' == '' And Exists('Z:\SteamLibrary\steamapps\common\Captain of Industry\Captain of Industry_Data\Managed\Mafi.dll')">Z:\SteamLibrary\steamapps\common\Captain of Industry</CoiRoot>
+
+    <CoiManaged>$(CoiRoot)\Captain of Industry_Data\Managed</CoiManaged>
+
+    <!-- Where the game looks for mods (moved out of Documents in 0.8.x). -->
+    <CoiModsDir>$(APPDATA)\Captain of Industry\Mods</CoiModsDir>
+    <CoiModDeployDir>$(CoiModsDir)\CaptainParty</CoiModDeployDir>
+  </PropertyGroup>
+
+  <Target Name="VerifyCoiRoot" BeforeTargets="BeforeBuild">
+    <Error Condition="'$(CoiRoot)' == ''"
+           Text="Captain of Industry install not found. Set the COI_ROOT environment variable to the game folder (the one containing 'Captain of Industry_Data'), or build with /p:CoiRoot=&quot;...&quot;." />
+    <Error Condition="!Exists('$(CoiManaged)\Mafi.dll')"
+           Text="'$(CoiManaged)' does not contain Mafi.dll. Check that COI_ROOT points at the game folder, not the Managed folder." />
+  </Target>
+
+  <!--
+    Private=false: these are the game's own assemblies, they must never be copied into the mod
+    output (the game loads its own, and duplicates break type identity).
+  -->
   <ItemGroup>
     <Reference Include="Mafi">
-      <HintPath>$(COI_ROOT)\Captain of Industry_Data\Managed\Mafi.dll</HintPath>
+      <HintPath>$(CoiManaged)\Mafi.dll</HintPath>
+      <Private>false</Private>
     </Reference>
     <Reference Include="Mafi.Core">
-      <HintPath>$(COI_ROOT)\Captain of Industry_Data\Managed\Mafi.Core.dll</HintPath>
+      <HintPath>$(CoiManaged)\Mafi.Core.dll</HintPath>
+      <Private>false</Private>
     </Reference>
     <Reference Include="Mafi.Base">
-      <HintPath>$(COI_ROOT)\Captain of Industry_Data\Managed\Mafi.Base.dll</HintPath>
+      <HintPath>$(CoiManaged)\Mafi.Base.dll</HintPath>
+      <Private>false</Private>
     </Reference>
     <Reference Include="Mafi.Unity">
-      <HintPath>$(COI_ROOT)\Captain of Industry_Data\Managed\Mafi.Unity.dll</HintPath>
+      <HintPath>$(CoiManaged)\Mafi.Unity.dll</HintPath>
+      <Private>false</Private>
     </Reference>
     <Reference Include="UnityEngine.AssetBundleModule">
-      <HintPath>$(COI_ROOT)\Captain of Industry_Data\Managed\UnityEngine.AssetBundleModule.dll</HintPath>
+      <HintPath>$(CoiManaged)\UnityEngine.AssetBundleModule.dll</HintPath>
+      <Private>false</Private>
     </Reference>
     <Reference Include="UnityEngine.CoreModule">
-      <HintPath>$(COI_ROOT)\Captain of Industry_Data\Managed\UnityEngine.CoreModule.dll</HintPath>
+      <HintPath>$(CoiManaged)\UnityEngine.CoreModule.dll</HintPath>
+      <Private>false</Private>
     </Reference>
     <Reference Include="UnityEngine.InputLegacyModule">
-      <HintPath>$(COI_ROOT)\Captain of Industry_Data\Managed\UnityEngine.InputLegacyModule.dll</HintPath>
+      <HintPath>$(CoiManaged)\UnityEngine.InputLegacyModule.dll</HintPath>
+      <Private>false</Private>
     </Reference>
     <Reference Include="UnityEngine.ParticleSystemModule">
-      <HintPath>$(COI_ROOT)\Captain of Industry_Data\Managed\UnityEngine.ParticleSystemModule.dll</HintPath>
+      <HintPath>$(CoiManaged)\UnityEngine.ParticleSystemModule.dll</HintPath>
+      <Private>false</Private>
     </Reference>
     <Reference Include="UnityEngine.PhysicsModule">
-      <HintPath>$(COI_ROOT)\Captain of Industry_Data\Managed\UnityEngine.PhysicsModule.dll</HintPath>
+      <HintPath>$(CoiManaged)\UnityEngine.PhysicsModule.dll</HintPath>
+      <Private>false</Private>
     </Reference>
     <Reference Include="UnityEngine.AnimationModule">
-      <HintPath>$(COI_ROOT)\Captain of Industry_Data\Managed\UnityEngine.AnimationModule.dll</HintPath>
+      <HintPath>$(CoiManaged)\UnityEngine.AnimationModule.dll</HintPath>
+      <Private>false</Private>
     </Reference>
     <Reference Include="UnityEngine.ScreenCaptureModule">
-      <HintPath>$(COI_ROOT)\Captain of Industry_Data\Managed\UnityEngine.ScreenCaptureModule.dll</HintPath>
+      <HintPath>$(CoiManaged)\UnityEngine.ScreenCaptureModule.dll</HintPath>
+      <Private>false</Private>
     </Reference>
     <Reference Include="UnityEngine.TextRenderingModule">
-      <HintPath>$(COI_ROOT)\Captain of Industry_Data\Managed\UnityEngine.TextRenderingModule.dll</HintPath>
+      <HintPath>$(CoiManaged)\UnityEngine.TextRenderingModule.dll</HintPath>
+      <Private>false</Private>
     </Reference>
     <Reference Include="UnityEngine.UIModule">
-      <HintPath>$(COI_ROOT)\Captain of Industry_Data\Managed\UnityEngine.UIModule.dll</HintPath>
+      <HintPath>$(CoiManaged)\UnityEngine.UIModule.dll</HintPath>
+      <Private>false</Private>
     </Reference>
     <Reference Include="UnityEngine.TerrainPhysicsModule">
-      <HintPath>$(COI_ROOT)\Captain of Industry_Data\Managed\UnityEngine.TerrainPhysicsModule.dll</HintPath>
+      <HintPath>$(CoiManaged)\UnityEngine.TerrainPhysicsModule.dll</HintPath>
+      <Private>false</Private>
     </Reference>
     <Reference Include="UnityEngine.UIElementsModule">
-      <HintPath>$(COI_ROOT)\Captain of Industry_Data\Managed\UnityEngine.UIElementsModule.dll</HintPath>
+      <HintPath>$(CoiManaged)\UnityEngine.UIElementsModule.dll</HintPath>
+      <Private>false</Private>
     </Reference>
     <Reference Include="UnityEngine.VideoModule">
-      <HintPath>$(COI_ROOT)\Captain of Industry_Data\Managed\UnityEngine.VideoModule.dll</HintPath>
+      <HintPath>$(CoiManaged)\UnityEngine.VideoModule.dll</HintPath>
+      <Private>false</Private>
     </Reference>
     <Reference Include="UnityEngine.AudioModule">
-      <HintPath>$(COI_ROOT)\Captain of Industry_Data\Managed\UnityEngine.AudioModule.dll</HintPath>
+      <HintPath>$(CoiManaged)\UnityEngine.AudioModule.dll</HintPath>
+      <Private>false</Private>
     </Reference>
     <Reference Include="UnityEngine.ImageConversionModule">
-      <HintPath>$(COI_ROOT)\Captain of Industry_Data\Managed\UnityEngine.ImageConversionModule.dll</HintPath>
+      <HintPath>$(CoiManaged)\UnityEngine.ImageConversionModule.dll</HintPath>
+      <Private>false</Private>
     </Reference>
     <Reference Include="UnityEngine.TerrainModule">
-      <HintPath>$(COI_ROOT)\Captain of Industry_Data\Managed\UnityEngine.TerrainModule.dll</HintPath>
+      <HintPath>$(CoiManaged)\UnityEngine.TerrainModule.dll</HintPath>
+      <Private>false</Private>
     </Reference>
     <Reference Include="UnityEngine.UI">
-      <HintPath>$(COI_ROOT)\Captain of Industry_Data\Managed\UnityEngine.UI.dll</HintPath>
+      <HintPath>$(CoiManaged)\UnityEngine.UI.dll</HintPath>
+      <Private>false</Private>
     </Reference>
     <Reference Include="Unity.VectorGraphics">
-      <HintPath>$(COI_ROOT)\Captain of Industry_Data\Managed\Unity.VectorGraphics.dll</HintPath>
+      <HintPath>$(CoiManaged)\Unity.VectorGraphics.dll</HintPath>
+      <Private>false</Private>
     </Reference>
   </ItemGroup>
+
+  <ItemGroup>
+    <None Include="manifest.json" />
+  </ItemGroup>
+
+  <!--
+    Deploy to the game's mod folder. Opt in with /p:DeployToGame=true so a plain build never
+    touches anything outside the repo.
+  -->
+  <Target Name="DeployToGame" AfterTargets="Build" Condition="'$(DeployToGame)' == 'true'">
+    <MakeDir Directories="$(CoiModDeployDir)" />
+    <Copy SourceFiles="$(TargetPath);manifest.json" DestinationFolder="$(CoiModDeployDir)" />
+    <Message Importance="high" Text="CaptainParty deployed to $(CoiModDeployDir)" />
+  </Target>
 
 </Project>
