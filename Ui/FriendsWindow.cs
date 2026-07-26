@@ -40,7 +40,9 @@ namespace CaptainParty.Ui
 
             m_window = new Window("Trade with Friends".AsLoc(), false);
             m_window.MakeMovableAndEnablePositionSaving();
-            m_window.WindowSize(520, 620);
+            // Width only. Window derives from Column and lays its children out in flow, so pinning a height
+            // makes the frame a fixed-size element and pushes everything added after it below the window.
+            m_window.WindowWidth(520);
             m_window.Add(m_content.Root);
 
             gameLoop.RenderUpdate.AddNonSaveable(this, onRenderUpdate);
