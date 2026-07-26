@@ -8,7 +8,6 @@ using Mafi.Core.GameLoop;
 using Mafi.Core.Input;
 using Mafi.Core.Mods;
 using Mafi.Core.Prototypes;
-using Mafi.Unity.Ui.Hud;
 using Mafi.Unity.UiToolkit;
 
 namespace CaptainParty
@@ -32,7 +31,6 @@ namespace CaptainParty
         public ModJsonConfig JsonConfig { get; }
 
         private PartyService m_partyService;
-        private PartyWindow m_partyWindow;
         private TradeTab m_tradeTab;
 
         public CaptainPartyMod(ModManifest manifest)
@@ -97,20 +95,6 @@ namespace CaptainParty
                     return;
                 }
 
-                // The toolbar is optional: without it the panel is still reachable by hotkey.
-                ToolbarHud toolbar = null;
-
-                try
-                {
-                    toolbar = resolver.Resolve<ToolbarHud>();
-                }
-                catch (Exception ex)
-                {
-                    Log.Info($"CaptainParty: no toolbar available ({ex.GetType().Name}).");
-                }
-
-                m_partyWindow = new PartyWindow(m_partyService, uiRoot, gameLoop, toolbar);
-
                 m_tradeTab = new TradeTab(m_partyService, resolver, gameLoop);
             }
             catch (Exception ex)
@@ -137,7 +121,6 @@ namespace CaptainParty
         {
             m_partyService?.Shutdown();
             m_partyService = null;
-            m_partyWindow = null;
             m_tradeTab = null;
 
             Log.Info(CommandTap.BuildReport());
