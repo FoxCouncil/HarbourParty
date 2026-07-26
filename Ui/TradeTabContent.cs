@@ -95,20 +95,29 @@ namespace CaptainParty.Ui
             m_root.Add(sectionWith("Recent shipments".AsLoc(), m_activityList));
         }
 
+        /// <summary>
+        /// A titled block of content.
+        /// </summary>
+        /// <remarks>
+        /// Plain containers rather than <c>PanelWithHeader</c>/<c>PanelRow</c>: those are built to sit inside the
+        /// game's own panel hosts and, dropped into a free-floating window, they laid themselves out beyond its
+        /// frame - the window rendered empty with all the content spilling underneath it.
+        /// </remarks>
         private UiComponent sectionWith(LocStrFormatted title, UiComponent body)
         {
-            var panel = new PanelWithHeader(title);
+            var column = new Column(4);
 
-            panel.Add(body);
+            column.Add(new Title(title));
+            column.Add(body);
 
-            return panel;
+            return column;
         }
 
         private UiComponent buildComposer()
         {
-            var panel = new PanelWithHeader("Send or request goods".AsLoc());
-
             var column = new Column(6);
+
+            column.Add(new Title("Send or request goods".AsLoc()));
 
             var entryRow = new Row(6);
             entryRow.AlignItemsCenter();
@@ -125,9 +134,7 @@ namespace CaptainParty.Ui
             column.Add(buttonRow);
             column.Add(m_resultLabel);
 
-            panel.Add(column);
-
-            return panel;
+            return column;
         }
 
         /// <summary>
@@ -139,7 +146,7 @@ namespace CaptainParty.Ui
         /// </remarks>
         private UiComponent productRow(ProductProto product, string productId, int quantity, string note)
         {
-            var row = new PanelRow(6, true);
+            var row = new Row(6);
             row.AlignItemsCenter();
 
             if (product != null)
@@ -326,10 +333,7 @@ namespace CaptainParty.Ui
 
             foreach (var partner in partners)
             {
-                var header = new PanelSubHeader();
-                header.Add(new Label(partner.CaptainName.AsLoc()));
-
-                m_partnerRequestsList.Add(header);
+                m_partnerRequestsList.Add(new Title(partner.CaptainName.AsLoc()));
 
                 if (partner.Lines.Count == 0)
                 {
