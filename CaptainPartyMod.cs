@@ -1,6 +1,8 @@
+using CaptainParty.Sync;
 using Mafi;
 using Mafi.Collections;
 using Mafi.Core.Game;
+using Mafi.Core.Input;
 using Mafi.Core.Mods;
 using Mafi.Core.Prototypes;
 
@@ -52,6 +54,9 @@ namespace CaptainParty
 
         public void Initialize(DependencyResolver resolver, bool gameWasLoaded)
         {
+            var serializer = new CommandSerializer(resolver.Resolve<SpecialSerializerFactories>());
+
+            CommandTap.Attach(resolver.Resolve<IInputScheduler>(), serializer);
         }
 
         public void MigrateJsonConfig(VersionSlim savedVersion, Dict<string, object> savedValues)
@@ -60,6 +65,7 @@ namespace CaptainParty
 
         public void Dispose()
         {
+            Log.Info(CommandTap.BuildReport());
         }
     }
 }

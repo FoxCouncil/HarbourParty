@@ -29,7 +29,10 @@
 
     <!-- Where the game looks for mods (moved out of Documents in 0.8.x). -->
     <CoiModsDir>$(APPDATA)\Captain of Industry\Mods</CoiModsDir>
-    <CoiModDeployDir>$(CoiModsDir)\CaptainParty</CoiModDeployDir>
+
+    <!-- The game requires the mod directory name to equal the mod id, so this MUST match "id" in manifest.json. -->
+    <CoiModId>captain-party</CoiModId>
+    <CoiModDeployDir>$(CoiModsDir)\$(CoiModId)</CoiModDeployDir>
   </PropertyGroup>
 
   <Target Name="VerifyCoiRoot" BeforeTargets="BeforeBuild">
