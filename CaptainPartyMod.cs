@@ -3,6 +3,7 @@ using CaptainParty.Sync;
 using CaptainParty.Ui;
 using Mafi;
 using Mafi.Collections;
+using Mafi.Core.Entities;
 using Mafi.Core.Game;
 using Mafi.Core.GameLoop;
 using Mafi.Core.Input;
@@ -63,7 +64,7 @@ namespace CaptainParty
 
             // The real game version, not the mod's: two peers on different game builds diverge immediately, and
             // rejecting that at the handshake is the entire point of the field.
-            m_partyService = new PartyService(resolver.Resolve<ProtosDb>(), gameLoop, GameVersion.FULL_VERSION, buildModSetFingerprint(resolver));
+            m_partyService = new PartyService(resolver.Resolve<ProtosDb>(), new WorldGoods(resolver.Resolve<IEntitiesManager>()), gameLoop, GameVersion.FULL_VERSION, buildModSetFingerprint(resolver));
 
             tryCreateUi(resolver, gameLoop);
         }
@@ -89,7 +90,7 @@ namespace CaptainParty
                     return;
                 }
 
-                m_tradeTab = new TradeTab(m_partyService, resolver, gameLoop);
+                m_tradeTab = new TradeTab(m_partyService, resolver, gameLoop, resolver.Resolve<ProtosDb>());
             }
             catch (Exception ex)
             {

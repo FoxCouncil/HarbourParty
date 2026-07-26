@@ -5,6 +5,7 @@ using CaptainParty.Sync;
 using Mafi;
 using Mafi.Core;
 using Mafi.Core.GameLoop;
+using Mafi.Core.Prototypes;
 using Mafi.Localization;
 using Mafi.Unity.Ui.Trading;
 using Mafi.Unity.UiToolkit.Component;
@@ -34,26 +35,31 @@ namespace CaptainParty.Ui
 
         private readonly PartyService m_service;
         private readonly DependencyResolver m_resolver;
+        private readonly TradeTabContent m_content;
 
-        private Label m_partnersLabel;
-        private Column m_content;
         private int m_frameCounter;
         private bool m_injected;
         private bool m_gaveUp;
 
-        public TradeTab(PartyService service, DependencyResolver resolver, IGameLoopEvents gameLoop)
+        public TradeTab(PartyService service, DependencyResolver resolver, IGameLoopEvents gameLoop, ProtosDb protosDb)
         {
             m_service = service;
             m_resolver = resolver;
+            m_content = new TradeTabContent(service, protosDb);
 
             gameLoop.RenderUpdate.AddNonSaveable(this, onRenderUpdate);
         }
 
         private void onRenderUpdate(GameTime time)
         {
-            if (m_injected || m_gaveUp)
+            if (m_gaveUp)
             {
-                updatePartners();
+                return;
+            }
+
+            if (m_injected)
+            {
+                m_content.Refresh();
 
                 return;
             }
@@ -96,7 +102,7 @@ namespace CaptainParty.Ui
                     return;
                 }
 
-                tabs.AddTab("Captain Party".AsLoc(), buildContent(), null, null, false, true, false, null);
+                tabs.AddTab("Captain Party".AsLoc(), m_content.Root, null, null, false, true, false, null);
 
                 m_injected = true;
 
@@ -110,41 +116,5 @@ namespace CaptainParty.Ui
             }
         }
 
-        private UiComponent buildContent()
-        {
-            m_content = new Column(8);
-
-            m_partnersLabel = new Label("Looking for captains on your network...".AsLoc());
-
-            m_content.Add(m_partnersLabel);
-
-            return m_content;
-        }
-
-        private void updatePartners()
-        {
-            if (m_partnersLabel == null)
-            {
-                return;
-            }
-
-            var peers = m_service.Session.DescribePeers();
-
-            if (peers.Count == 0)
-            {
-                m_partnersLabel.Value("No captains found on your network yet.".AsLoc());
-
-                return;
-            }
-
-            var lines = new List<string> { "Trading partners:" };
-
-            foreach (var peer in peers)
-            {
-                lines.Add("  " + peer);
-            }
-
-            m_partnersLabel.Value(string.Join("\n", lines).AsLoc());
-        }
     }
 }

@@ -17,6 +17,9 @@ namespace CaptainParty.Protocol
         /// <summary>Confirms what a partner did with a shipment.</summary>
         TradeResult = 4,
 
+        /// <summary>The full list of what a captain currently wants.</summary>
+        Requests = 8,
+
         /// <summary>Round-trip probe, used to measure latency and to notice a dead peer.</summary>
         Ping = 5,
 
@@ -214,6 +217,65 @@ namespace CaptainParty.Protocol
         }
     }
 
+    /// <summary>One line on a captain's want list.</summary>
+    public sealed class RequestLine
+    {
+        public string ProductId;
+        public int Quantity;
+    }
+
+    /// <summary>
+    /// A captain's complete want list.
+    /// </summary>
+    /// <remarks>
+    /// Sent whole rather than as add/remove deltas, and re-sent on every change and on connect. A want list is a
+    /// handful of lines, so replacing it outright costs nothing and removes any chance of two captains disagreeing
+    /// about the list because a delta went missing.
+    /// </remarks>
+    public sealed class RequestsMessage
+    {
+        public string CaptainName;
+        public List<RequestLine> Lines = new List<RequestLine>();
+
+        public byte[] Serialize()
+        {
+            var writer = new WireWriter();
+
+            writer.WriteByte((byte)MessageType.Requests);
+            writer.WriteString(CaptainName);
+            writer.WriteInt32(Lines.Count);
+
+            foreach (var line in Lines)
+            {
+                writer.WriteString(line.ProductId);
+                writer.WriteInt32(line.Quantity);
+            }
+
+            return writer.ToArray();
+        }
+
+        public static RequestsMessage Deserialize(WireReader reader)
+        {
+            var message = new RequestsMessage
+            {
+                CaptainName = reader.ReadString()
+            };
+
+            var count = reader.ReadInt32();
+
+            for (var i = 0; i < count; ++i)
+            {
+                message.Lines.Add(new RequestLine
+                {
+                    ProductId = reader.ReadString(),
+                    Quantity = reader.ReadInt32()
+                });
+            }
+
+            return message;
+        }
+    }
+
     public sealed class PingMessage
     {
         public long SentTicks;
@@ -292,6 +354,11 @@ namespace CaptainParty.Protocol
                 case MessageType.TradeResult:
                 {
                     return TradeResultMessage.Deserialize(reader);
+                }
+
+                case MessageType.Requests:
+                {
+                    return RequestsMessage.Deserialize(reader);
                 }
 
                 case MessageType.Ping:

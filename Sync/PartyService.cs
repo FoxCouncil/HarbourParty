@@ -41,15 +41,15 @@ namespace CaptainParty.Sync
         /// <summary>Most recent trade activity, newest first, for showing in the trade tab.</summary>
         public IReadOnlyList<string> RecentActivity => m_log;
 
-        /// <summary>Set by the game-side receiver; returns how much of a shipment it could take in.</summary>
-        public Func<ProductProto, int, int> AcceptShipment { get; set; }
+        /// <summary>What this captain is asking partners for, keyed by product id.</summary>
+        private readonly Dictionary<string, int> m_ourRequests = new Dictionary<string, int>();
 
-        /// <summary>Set by the game-side sender; returns how much of a product it could actually part with.</summary>
-        public Func<ProductProto, int, int> WithdrawForShipment { get; set; }
+        public WorldGoods Goods { get; }
 
-        public PartyService(ProtosDb protosDb, IGameLoopEvents gameLoop, string gameVersion, string modSetFingerprint)
+        public PartyService(ProtosDb protosDb, WorldGoods goods, IGameLoopEvents gameLoop, string gameVersion, string modSetFingerprint)
         {
             m_protosDb = protosDb;
+            Goods = goods;
 
             GameVersion = gameVersion;
             ModSetFingerprint = modSetFingerprint;
@@ -155,7 +155,7 @@ namespace CaptainParty.Sync
                 return "No captain to trade with.";
             }
 
-            var withdrawn = WithdrawForShipment?.Invoke(product, quantity) ?? 0;
+            var withdrawn = Goods.Withdraw(product, quantity);
 
             if (withdrawn <= 0)
             {
@@ -189,7 +189,11 @@ namespace CaptainParty.Sync
 
                 if (product != null)
                 {
-                    accepted = AcceptShipment?.Invoke(product, trade.Quantity) ?? 0;
+                    accepted = Goods.Deposit(product, trade.Quantity);
+
+                    // Fulfilling a request reduces what we are still asking for, so a partner sending the rest
+                    // later is not told we still want the full amount.
+                    reduceRequest(trade.ProductId, accepted);
 
                     message = accepted == trade.Quantity
                         ? "accepted"
@@ -221,6 +225,68 @@ namespace CaptainParty.Sync
             {
                 note($"Partner accepted {result.QuantityAccepted} ({result.Message})");
             }
+        }
+
+        /// <summary>Adds or replaces a line on our want list and tells every partner.</summary>
+        public void SetRequest(ProductProto product, int quantity)
+        {
+            if (product == null)
+            {
+                return;
+            }
+
+            if (quantity <= 0)
+            {
+                m_ourRequests.Remove(product.Id.Value);
+            }
+            else
+            {
+                m_ourRequests[product.Id.Value] = quantity;
+            }
+
+            publishRequests();
+        }
+
+        public IReadOnlyDictionary<string, int> OurRequests => m_ourRequests;
+
+        public IReadOnlyList<RequestsMessage> PartnerRequests => m_session.GetPartnerRequests();
+
+        private void reduceRequest(string productId, int fulfilled)
+        {
+            if (fulfilled <= 0 || !m_ourRequests.TryGetValue(productId, out var wanted))
+            {
+                return;
+            }
+
+            var left = wanted - fulfilled;
+
+            if (left > 0)
+            {
+                m_ourRequests[productId] = left;
+            }
+            else
+            {
+                m_ourRequests.Remove(productId);
+            }
+
+            publishRequests();
+        }
+
+        private void publishRequests()
+        {
+            var message = new RequestsMessage { CaptainName = m_session.LocalPeerName };
+
+            foreach (var entry in m_ourRequests)
+            {
+                message.Lines.Add(new RequestLine { ProductId = entry.Key, Quantity = entry.Value });
+            }
+
+            m_session.PublishRequests(message);
+        }
+
+        public ProductProto FindProduct(string productId)
+        {
+            return findProduct(productId);
         }
 
         private ProductProto findProduct(string productId)

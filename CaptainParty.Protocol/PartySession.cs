@@ -61,6 +61,12 @@ namespace CaptainParty.Protocol
         private readonly Queue<InboundTrade> m_inboundTrades = new Queue<InboundTrade>();
         private readonly Queue<InboundTradeResult> m_inboundResults = new Queue<InboundTradeResult>();
 
+        /// <summary>Latest want list from each partner, keyed by their identity.</summary>
+        private readonly Dictionary<string, RequestsMessage> m_partnerRequests = new Dictionary<string, RequestsMessage>();
+
+        /// <summary>Our own want list, re-sent to each partner as they connect.</summary>
+        private RequestsMessage m_ourRequests;
+
         /// <summary>How many ports to try before giving up, so several instances can coexist on one machine.</summary>
         private const int PORT_SCAN_RANGE = 8;
 
@@ -372,6 +378,8 @@ namespace CaptainParty.Protocol
 
                         State = SessionState.Connected;
                         StatusMessage = $"Trading with {welcome.PeerName}";
+
+                        sendOurRequestsTo(peer);
                     }
                     else
                     {
@@ -393,6 +401,13 @@ namespace CaptainParty.Protocol
                         SenderName = offer.SenderName,
                         From = peer
                     });
+
+                    break;
+                }
+
+                case RequestsMessage requests:
+                {
+                    m_partnerRequests[peer.PeerGuid ?? peer.RemoteEndPoint] = requests;
 
                     break;
                 }
@@ -473,6 +488,16 @@ namespace CaptainParty.Protocol
 
             State = SessionState.Connected;
             StatusMessage = $"Trading with {hello.PeerName}";
+
+            sendOurRequestsTo(peer);
+        }
+
+        private void sendOurRequestsTo(PeerLink peer)
+        {
+            if (m_ourRequests != null)
+            {
+                peer.Send(m_ourRequests.Serialize());
+            }
         }
 
         /// <summary>
@@ -522,6 +547,25 @@ namespace CaptainParty.Protocol
             }
         }
 
+        /// <summary>
+        /// Publishes our want list and remembers it, so partners connecting later are told without the caller
+        /// having to notice and re-send.
+        /// </summary>
+        public void PublishRequests(RequestsMessage requests)
+        {
+            m_ourRequests = requests;
+
+            broadcast(requests.Serialize());
+        }
+
+        public IReadOnlyList<RequestsMessage> GetPartnerRequests()
+        {
+            lock (m_lock)
+            {
+                return new List<RequestsMessage>(m_partnerRequests.Values);
+            }
+        }
+
         public InboundTrade TryTakeTrade()
         {
             lock (m_lock)
@@ -557,6 +601,7 @@ namespace CaptainParty.Protocol
                 m_peers.Clear();
                 m_inboundTrades.Clear();
                 m_inboundResults.Clear();
+                m_partnerRequests.Clear();
             }
 
             try
