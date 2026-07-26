@@ -33,6 +33,7 @@ namespace CaptainParty.Ui
         /// <summary>Index of our tab, so the dock button can jump straight to it.</summary>
         private int m_tabIndex = -1;
 
+        private string m_lastProgress;
         private TabContainer m_tabs;
         private TradeWindow m_window;
 
@@ -81,32 +82,62 @@ namespace CaptainParty.Ui
         }
 
         /// <summary>
-        /// Locates the game's trade window.
+        /// Locates the game's trade window among everything the resolver has built.
         /// </summary>
         /// <remarks>
-        /// The window is not a registered dependency: <see cref="TradeWindow.Controller"/> owns it and builds it
-        /// the first time trading is opened. Asking the resolver for an already-resolved instance therefore never
-        /// succeeds, which is why the tab silently never appeared. Looking through the controller finds the real
-        /// instance once it exists.
+        /// The window is not registered under its own type - <see cref="TradeWindow.Controller"/> owns it and
+        /// builds it lazily - so asking the resolver for it by type always came back empty and the tab silently
+        /// never appeared. Scanning the resolved objects finds it whatever it is registered as, and also finds it
+        /// via the controller when the window itself is not a resolver object at all.
         /// </remarks>
         private TradeWindow findTradeWindow()
         {
-            var controller = m_resolver.GetResolvedInstance<TradeWindow.Controller>();
+            TradeWindow.Controller controller = null;
 
-            if (!controller.HasValue)
+            foreach (var obj in m_resolver.GetAllResolvedObjects())
             {
+                if (obj is TradeWindow window)
+                {
+                    return window;
+                }
+
+                if (obj is TradeWindow.Controller found)
+                {
+                    controller = found;
+                }
+            }
+
+            if (controller == null)
+            {
+                logProgressOnce("trade window has not been opened yet");
+
                 return null;
             }
 
             foreach (var field in typeof(TradeWindow.Controller).GetFields(BindingFlags.NonPublic | BindingFlags.Instance))
             {
-                if (typeof(TradeWindow).IsAssignableFrom(field.FieldType))
+                if (typeof(TradeWindow).IsAssignableFrom(field.FieldType) && field.GetValue(controller) is TradeWindow fromController)
                 {
-                    return field.GetValue(controller.Value) as TradeWindow;
+                    return fromController;
                 }
             }
 
+            logProgressOnce("found the trade controller but not its window");
+
             return null;
+        }
+
+        /// <summary>Logs a given reason only once, so a per-frame retry cannot flood the log.</summary>
+        private void logProgressOnce(string reason)
+        {
+            if (m_lastProgress == reason)
+            {
+                return;
+            }
+
+            m_lastProgress = reason;
+
+            Log.Info($"CaptainParty: waiting to add the Friends tab - {reason}.");
         }
 
         private void tryInject()
