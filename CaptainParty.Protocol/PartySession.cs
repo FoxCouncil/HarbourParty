@@ -195,7 +195,10 @@ namespace CaptainParty.Protocol
                 var client = new TcpClient();
                 client.Connect(host, port);
 
-                var link = new PeerLink(client);
+                // Tagged before the handshake completes, not after. Waiting for the Welcome to learn who this is
+                // leaves a window where the next discovery scan sees no matching peer and dials again - which is
+                // how one partner turned into forty-two.
+                var link = new PeerLink(client) { PeerGuid = expectedPeerGuid };
 
                 link.Send(new HelloMessage
                 {
@@ -226,9 +229,30 @@ namespace CaptainParty.Protocol
 
         public bool HasPeer(string peerGuid)
         {
+            lock (m_lock)
+            {
+                foreach (var peer in m_peers)
+                {
+                    if (peer.PeerGuid == peerGuid)
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
+            }
+        }
+
+        private bool hasOtherPeerWithGuid(PeerLink exclude, string peerGuid)
+        {
+            if (string.IsNullOrEmpty(peerGuid))
+            {
+                return false;
+            }
+
             foreach (var peer in m_peers)
             {
-                if (peer.PeerGuid == peerGuid)
+                if (!ReferenceEquals(peer, exclude) && peer.PeerGuid == peerGuid && peer.ClosingReason == null)
                 {
                     return true;
                 }
@@ -400,6 +424,15 @@ namespace CaptainParty.Protocol
 
         private void handleHello(PeerLink peer, HelloMessage hello)
         {
+            // Second link from a partner we already have. Both sides can dial at once, and a peer that retries
+            // will otherwise pile up connections that all get broadcast to.
+            if (hasOtherPeerWithGuid(peer, hello.PeerGuid))
+            {
+                peer.ScheduleClose($"Duplicate link from {hello.PeerName}", TimeSpan.FromMilliseconds(250));
+
+                return;
+            }
+
             var reject = validateHello(hello);
 
             if (reject != null)
