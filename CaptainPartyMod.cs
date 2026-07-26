@@ -70,7 +70,7 @@ namespace CaptainParty
 
             // The real game version, not the mod's: two peers on different game builds diverge immediately, and
             // rejecting that at the handshake is the entire point of the field.
-            m_partyService = new PartyService(serializer, gameLoop, GameVersion.FULL_VERSION, buildModSetFingerprint(resolver));
+            m_partyService = new PartyService(serializer, resolver.Resolve<IInputScheduler>(), gameLoop, GameVersion.FULL_VERSION, buildModSetFingerprint(resolver));
 
             tryCreateUi(resolver, gameLoop);
         }

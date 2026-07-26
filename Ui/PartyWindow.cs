@@ -234,7 +234,7 @@ namespace CaptainParty.Ui
                 m_peersLabel.Value(text.AsLoc());
             }
 
-            m_countersLabel.Value($"turn {m_service.Turn}   sent {m_service.CommandsSent}   received {m_service.CommandsReceived}   dropped {m_service.CommandsDropped}".AsLoc());
+            m_countersLabel.Value($"turn {m_service.Turn}   sent {m_service.CommandsSent}   applied {m_service.CommandsReceived}   dropped {m_service.CommandsDropped}   rejected {m_service.CommandsRejected}".AsLoc());
         }
 
     }

@@ -91,6 +91,7 @@ namespace CaptainParty.TestPeer
             var totalReceived = 0;
             var totalSent = 0;
             var announced = new HashSet<string>();
+            var echoQueue = new Queue<List<byte[]>>();
 
             while (!isCancelled())
             {
@@ -121,6 +122,11 @@ namespace CaptainParty.TestPeer
 
                 while ((inbound = session.TryTakeCommands()) != null)
                 {
+                    if (inbound.Payloads.Count == 0)
+                    {
+                        continue;
+                    }
+
                     totalReceived += inbound.Payloads.Count;
 
                     Console.WriteLine($"[recv] turn {inbound.Turn} from peer #{inbound.OriginPeerId}: {inbound.Payloads.Count} command(s), {totalBytes(inbound.Payloads)} B total");
@@ -129,12 +135,32 @@ namespace CaptainParty.TestPeer
                     {
                         Console.WriteLine($"         {describePayload(payload)}");
                     }
+
+                    // Echo mode sends the exact bytes back, so a single game can prove the whole path:
+                    // serialize, wire, deserialize, schedule into the simulation. Whatever was built appears a
+                    // second time, built from the round-tripped command rather than from the original click.
+                    if (options.Echo)
+                    {
+                        echoQueue.Enqueue(inbound.Payloads);
+
+                        Console.WriteLine($"[echo] queued {inbound.Payloads.Count} command(s) to send back");
+                    }
                 }
 
                 // Only participate in turns once actually in a session; before that there is nobody to talk to.
                 if (session.State == SessionState.Connected)
                 {
                     var payloads = new List<byte[]>();
+
+                    while (echoQueue.Count > 0)
+                    {
+                        var echoed = echoQueue.Dequeue();
+
+                        payloads.AddRange(echoed);
+                        totalSent += echoed.Count;
+
+                        Console.WriteLine($"[echo] turn {turn}: sending {echoed.Count} command(s) back");
+                    }
 
                     if (options.ChatterEveryTurns > 0 && turn > 0 && turn % options.ChatterEveryTurns == 0)
                     {
@@ -230,6 +256,7 @@ namespace CaptainParty.TestPeer
             Console.WriteLine("  --name <name>              Peer name shown to the other side.");
             Console.WriteLine("  --game-version <v>         Reported game version; must match the host's.");
             Console.WriteLine("  --mod-set <fingerprint>    Reported mod set; must match the host's.");
+            Console.WriteLine("  --echo                     Send received commands straight back (single-game test).");
             Console.WriteLine("  --chatter <n>              Send a synthetic command every n turns (0 = never).");
             Console.WriteLine();
             Console.WriteLine($"Default port is {ProtocolConstants.DEFAULT_PORT}.");
@@ -245,6 +272,7 @@ namespace CaptainParty.TestPeer
         public string GameVersion = string.Empty;
         public string ModSetFingerprint = string.Empty;
         public int ChatterEveryTurns;
+        public bool Echo;
 
         public static TestPeerOptions Parse(string[] args)
         {
@@ -318,6 +346,12 @@ namespace CaptainParty.TestPeer
                         }
 
                         options.ModSetFingerprint = args[++i];
+                    }
+                    break;
+
+                    case "--echo":
+                    {
+                        options.Echo = true;
                     }
                     break;
 

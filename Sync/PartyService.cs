@@ -38,8 +38,16 @@ namespace CaptainParty.Sync
         private readonly object m_outboundLock = new object();
         private readonly List<byte[]> m_outbound = new List<byte[]>();
 
+        private readonly IInputScheduler m_inputScheduler;
+
         private int m_frameCounter;
         private int m_turn;
+
+        /// <summary>
+        /// Set while a partner's command is being scheduled, so the tap does not treat it as locally authored and
+        /// bounce it back to the sender.
+        /// </summary>
+        private volatile bool m_applyingRemote;
 
         private readonly LanDiscovery m_discovery = new LanDiscovery();
 
@@ -58,11 +66,15 @@ namespace CaptainParty.Sync
         /// <summary>Commands that could not be serialized. A non-zero value here means the wire format has a gap.</summary>
         public int CommandsDropped { get; private set; }
 
+        /// <summary>Commands received but not applicable. Non-zero means partners are diverging from us.</summary>
+        public int CommandsRejected { get; private set; }
+
         public int Turn => m_turn;
 
-        public PartyService(CommandSerializer serializer, IGameLoopEvents gameLoop, string gameVersion, string modSetFingerprint)
+        public PartyService(CommandSerializer serializer, IInputScheduler inputScheduler, IGameLoopEvents gameLoop, string gameVersion, string modSetFingerprint)
         {
             m_serializer = serializer;
+            m_inputScheduler = inputScheduler;
 
             GameVersion = gameVersion;
             ModSetFingerprint = modSetFingerprint;
@@ -164,7 +176,7 @@ namespace CaptainParty.Sync
         /// </summary>
         private void captureLocalCommand(IInputCommand cmd)
         {
-            if (m_session.State != SessionState.Connected)
+            if (m_session.State != SessionState.Connected || m_applyingRemote)
             {
                 return;
             }
@@ -238,18 +250,67 @@ namespace CaptainParty.Sync
             ++m_turn;
         }
 
+        /// <summary>
+        /// Applies what partners sent us.
+        /// </summary>
+        /// <remarks>
+        /// Commands are scheduled through the game's own <see cref="IInputScheduler"/>, exactly as if the local
+        /// player had issued them, so they run inside the simulation at a command-processing point rather than
+        /// being poked into game state from outside.
+        /// <para>
+        /// Known gap: they are applied on arrival rather than at an agreed turn. Both peers therefore run the
+        /// same commands but not necessarily at the same sim step, which will drift. Closing that is what the
+        /// turn barrier in <see cref="PartySession.AllPeersEndedTurn"/> is for; nothing consumes it yet.
+        /// </para>
+        /// </remarks>
         private void drainInbound()
         {
             InboundCommands inbound;
 
             while ((inbound = m_session.TryTakeCommands()) != null)
             {
-                CommandsReceived += inbound.Payloads.Count;
-
                 foreach (var payload in inbound.Payloads)
                 {
-                    Log.Info($"CaptainParty: received {payload.Length} B command from peer #{inbound.OriginPeerId} for turn {inbound.Turn} (not applied yet).");
+                    applyRemoteCommand(payload, inbound);
                 }
+            }
+        }
+
+        private void applyRemoteCommand(byte[] payload, InboundCommands inbound)
+        {
+            try
+            {
+                var cmd = m_serializer.Deserialize(payload);
+
+                if (cmd == null)
+                {
+                    ++CommandsRejected;
+
+                    return;
+                }
+
+                // Guard against a loop: a command we apply is processed locally, which the tap sees, which would
+                // send it straight back out to the partner that sent it.
+                m_applyingRemote = true;
+
+                try
+                {
+                    m_inputScheduler.ScheduleInputCmd(cmd);
+                }
+                finally
+                {
+                    m_applyingRemote = false;
+                }
+
+                ++CommandsReceived;
+
+                Log.Info($"CaptainParty: applied {cmd.GetType().Name} ({payload.Length} B) from peer #{inbound.OriginPeerId}.");
+            }
+            catch (Exception ex)
+            {
+                ++CommandsRejected;
+
+                Log.Warning($"CaptainParty: could not apply a {payload.Length} B command from peer #{inbound.OriginPeerId}: {ex.Message}");
             }
         }
 
