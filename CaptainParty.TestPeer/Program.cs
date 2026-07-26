@@ -42,16 +42,29 @@ namespace CaptainParty.TestPeer
                 ModSetFingerprint = options.ModSetFingerprint
             };
 
-            if (options.IsHost)
+            var discovery = new LanDiscovery
             {
-                Console.WriteLine($"Hosting on port {options.Port} as '{options.Name}'.");
-                session.StartHost(options.Port);
-            }
-            else
+                LocalPeerName = options.Name,
+                LocalPeerGuid = session.LocalPeerGuid,
+                GameVersion = options.GameVersion,
+                ModSetFingerprint = options.ModSetFingerprint
+            };
+
+            session.Start(options.Port);
+
+            if (session.State == SessionState.Faulted)
             {
-                Console.WriteLine($"Joining {options.Host}:{options.Port} as '{options.Name}'.");
-                session.StartClient(options.Host, options.Port);
+                Console.WriteLine($"[session] {session.StatusMessage}");
+
+                return 1;
             }
+
+            discovery.AdvertisedPort = session.BoundPort;
+            discovery.Start();
+            discovery.SetAdvertising(true);
+
+            Console.WriteLine($"'{options.Name}' listening on {session.BoundPort}, announcing on the local network.");
+            Console.WriteLine($"Waiting for a Captain Party with game '{options.GameVersion}' and mods '{options.ModSetFingerprint}'.");
 
             var cancelled = false;
 
@@ -61,8 +74,9 @@ namespace CaptainParty.TestPeer
                 cancelled = true;
             };
 
-            run(session, options, () => cancelled);
+            run(session, discovery, options, () => cancelled);
 
+            discovery.Dispose();
             session.Shutdown("test peer exiting");
 
             Console.WriteLine("Stopped.");
@@ -70,16 +84,19 @@ namespace CaptainParty.TestPeer
             return 0;
         }
 
-        private static void run(PartySession session, TestPeerOptions options, Func<bool> isCancelled)
+        private static void run(PartySession session, LanDiscovery discovery, TestPeerOptions options, Func<bool> isCancelled)
         {
             var turn = 0;
             var lastStatus = string.Empty;
             var totalReceived = 0;
             var totalSent = 0;
+            var announced = new HashSet<string>();
 
             while (!isCancelled())
             {
                 session.Poll();
+
+                pairWithDiscovered(session, discovery, options, announced);
 
                 if (session.StatusMessage != lastStatus)
                 {
@@ -93,6 +110,11 @@ namespace CaptainParty.TestPeer
                     Console.WriteLine("[session] faulted, giving up.");
 
                     return;
+                }
+
+                if (options.ChatterEveryTurns == 0 && turn == 0 && session.State == SessionState.Connected)
+                {
+                    Console.WriteLine("[peer] paired. Build something in the game and it should appear below.");
                 }
 
                 InboundCommands inbound;
@@ -134,6 +156,35 @@ namespace CaptainParty.TestPeer
             }
 
             Console.WriteLine($"[summary] sent {totalSent}, received {totalReceived} command payload(s).");
+        }
+
+        /// <summary>
+        /// Same tie-break as the mod: both sides see each other at once, so only the lower identity dials and the
+        /// pair ends up with a single link.
+        /// </summary>
+        private static void pairWithDiscovered(PartySession session, LanDiscovery discovery, TestPeerOptions options, HashSet<string> announced)
+        {
+            foreach (var party in discovery.GetDiscovered())
+            {
+                if (announced.Add(party.PeerGuid))
+                {
+                    var fit = party.IsCompatible(options.GameVersion, options.ModSetFingerprint) ? "compatible" : "INCOMPATIBLE";
+
+                    Console.WriteLine($"[discovery] saw '{party.PeerName}' at {party.Address}:{party.Port} ({fit}) game='{party.GameVersion}' mods='{party.ModSetFingerprint}'");
+                }
+
+                if (!party.IsCompatible(options.GameVersion, options.ModSetFingerprint) || session.HasPeer(party.PeerGuid))
+                {
+                    continue;
+                }
+
+                if (string.CompareOrdinal(session.LocalPeerGuid, party.PeerGuid) >= 0)
+                {
+                    continue;
+                }
+
+                session.ConnectTo(party.Address, party.Port, party.PeerGuid);
+            }
         }
 
         private static int totalBytes(List<byte[]> payloads)

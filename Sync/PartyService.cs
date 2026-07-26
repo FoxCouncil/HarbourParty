@@ -41,7 +41,15 @@ namespace CaptainParty.Sync
         private int m_frameCounter;
         private int m_turn;
 
+        private readonly LanDiscovery m_discovery = new LanDiscovery();
+
         public PartySession Session => m_session;
+
+        public LanDiscovery Discovery => m_discovery;
+
+        public string GameVersion { get; }
+
+        public string ModSetFingerprint { get; }
 
         public int CommandsSent { get; private set; }
 
@@ -56,8 +64,19 @@ namespace CaptainParty.Sync
         {
             m_serializer = serializer;
 
+            GameVersion = gameVersion;
+            ModSetFingerprint = modSetFingerprint;
+
             m_session.GameVersion = gameVersion;
             m_session.ModSetFingerprint = modSetFingerprint;
+
+            m_discovery.GameVersion = gameVersion;
+            m_discovery.ModSetFingerprint = modSetFingerprint;
+            m_discovery.LocalPeerName = m_session.LocalPeerName;
+
+            // Listening starts immediately so other parties appear as soon as the panel is opened; announcing
+            // ourselves only begins once actually hosting.
+            m_discovery.Start();
 
             gameLoop.InputUpdate.AddNonSaveable(this, onInputUpdate);
 
@@ -66,20 +85,66 @@ namespace CaptainParty.Sync
             CommandTap.OutboundSink = captureLocalCommand;
         }
 
-        public void StartHost(int port)
+        /// <summary>
+        /// Opens the party: start listening and start announcing. Everything after this is automatic.
+        /// </summary>
+        public void Start()
         {
             m_turn = 0;
-            m_session.StartHost(port);
+
+            m_session.Start(ProtocolConstants.DEFAULT_PORT);
+
+            if (m_session.State == SessionState.Faulted)
+            {
+                Log.Warning($"CaptainParty: {m_session.StatusMessage}");
+
+                return;
+            }
+
+            m_discovery.LocalPeerGuid = m_session.LocalPeerGuid;
+            m_discovery.AdvertisedPort = m_session.BoundPort;
+            m_discovery.SetAdvertising(true);
+
+            Log.Info($"CaptainParty: listening on {m_session.BoundPort}, announcing on the local network.");
         }
 
-        public void StartClient(string address, int port)
+        /// <summary>
+        /// Connects to any compatible party found on the network.
+        /// </summary>
+        /// <remarks>
+        /// Both peers discover each other at the same time, so without a tie-break they would each dial the other
+        /// and end up with two links for one partnership. Comparing the two identities and letting only the lower
+        /// one dial makes the choice without any negotiation.
+        /// </remarks>
+        private void pairWithDiscoveredParties()
         {
-            m_turn = 0;
-            m_session.StartClient(address, port);
+            foreach (var party in m_discovery.GetDiscovered())
+            {
+                if (!party.IsCompatible(GameVersion, ModSetFingerprint))
+                {
+                    continue;
+                }
+
+                if (m_session.HasPeer(party.PeerGuid))
+                {
+                    continue;
+                }
+
+                if (string.CompareOrdinal(m_session.LocalPeerGuid, party.PeerGuid) >= 0)
+                {
+                    // The other side dials us.
+                    continue;
+                }
+
+                Log.Info($"CaptainParty: found {party.PeerName} at {party.Address}:{party.Port}, connecting.");
+
+                m_session.ConnectTo(party.Address, party.Port, party.PeerGuid);
+            }
         }
 
         public void Disconnect()
         {
+            m_discovery.SetAdvertising(false);
             m_session.Shutdown("left the party");
 
             lock (m_outboundLock)
@@ -127,17 +192,21 @@ namespace CaptainParty.Sync
 
             drainInbound();
 
-            if (m_session.State != SessionState.Connected)
-            {
-                return;
-            }
-
             if (++m_frameCounter < FRAMES_PER_TURN)
             {
                 return;
             }
 
             m_frameCounter = 0;
+
+            // Rechecked on the same cadence as turns rather than every frame: discovery beacons only arrive about
+            // once a second, so a faster scan would just burn work.
+            pairWithDiscoveredParties();
+
+            if (m_session.State != SessionState.Connected)
+            {
+                return;
+            }
 
             flushOutbound();
         }

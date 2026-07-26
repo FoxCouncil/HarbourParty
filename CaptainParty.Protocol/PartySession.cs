@@ -57,10 +57,21 @@ namespace CaptainParty.Protocol
 
         private readonly Dictionary<int, long> m_peerStateHash = new Dictionary<int, long>();
 
+        /// <summary>How many ports to try before giving up, so several instances can coexist on one machine.</summary>
+        private const int PORT_SCAN_RANGE = 8;
+
+        private readonly HashSet<string> m_dialing = new HashSet<string>();
+
         private TcpListener m_listener;
         private Thread m_acceptThread;
         private volatile bool m_running;
         private int m_nextPeerId = 1;
+
+        /// <summary>Port actually listening, which is what discovery advertises.</summary>
+        public int BoundPort { get; private set; }
+
+        /// <summary>Identity of this run. Ties the TCP handshake back to the discovery beacon.</summary>
+        public string LocalPeerGuid { get; set; } = Guid.NewGuid().ToString("N");
 
         public SessionRole Role { get; private set; } = SessionRole.None;
 
@@ -104,58 +115,80 @@ namespace CaptainParty.Protocol
             }
         }
 
-        public void StartHost(int port = ProtocolConstants.DEFAULT_PORT)
+        /// <summary>
+        /// Starts listening for partners. Every peer does this - there is no host role.
+        /// </summary>
+        /// <remarks>
+        /// The port is a preference, not a requirement: several instances on one machine cannot share a port, and
+        /// that is the normal development case here. Whichever port is actually bound is what gets advertised, so
+        /// partners still find us.
+        /// </remarks>
+        public void Start(int preferredPort = ProtocolConstants.DEFAULT_PORT)
         {
             Shutdown();
 
-            Role = SessionRole.Host;
-            LocalPeerId = 0;
             m_running = true;
 
-            try
+            for (var offset = 0; offset < PORT_SCAN_RANGE; ++offset)
             {
-                m_listener = new TcpListener(IPAddress.Any, port);
-                m_listener.Start();
+                var port = preferredPort + offset;
 
-                State = SessionState.Listening;
-                StatusMessage = $"Listening on port {port}";
-
-                m_acceptThread = new Thread(acceptLoop)
+                try
                 {
-                    IsBackground = true,
-                    Name = "CaptainParty accept"
-                };
+                    m_listener = new TcpListener(IPAddress.Any, port);
+                    m_listener.Start();
 
-                m_acceptThread.Start();
+                    BoundPort = port;
+                    State = SessionState.Listening;
+                    StatusMessage = $"Looking for partners on port {port}";
+
+                    m_acceptThread = new Thread(acceptLoop)
+                    {
+                        IsBackground = true,
+                        Name = "CaptainParty accept"
+                    };
+
+                    m_acceptThread.Start();
+
+                    return;
+                }
+                catch (SocketException)
+                {
+                    // Port taken, most likely by another instance on this machine. Try the next one.
+                }
             }
-            catch (Exception ex)
-            {
-                State = SessionState.Faulted;
-                StatusMessage = $"Could not listen on port {port}: {ex.Message}";
-            }
+
+            State = SessionState.Faulted;
+            StatusMessage = $"No free port in {preferredPort}-{preferredPort + PORT_SCAN_RANGE - 1}";
         }
 
-        public void StartClient(string host, int port = ProtocolConstants.DEFAULT_PORT)
+        /// <summary>
+        /// Dials a discovered partner. Safe to call repeatedly: an existing or in-flight link is not duplicated.
+        /// </summary>
+        public void ConnectTo(string host, int port, string expectedPeerGuid)
         {
-            Shutdown();
+            lock (m_lock)
+            {
+                if (!m_running || m_dialing.Contains(expectedPeerGuid) || HasPeer(expectedPeerGuid))
+                {
+                    return;
+                }
 
-            Role = SessionRole.Client;
-            m_running = true;
-            State = SessionState.Connecting;
-            StatusMessage = $"Connecting to {host}:{port}";
+                m_dialing.Add(expectedPeerGuid);
+            }
 
-            // Connecting blocks, and on a wrong address it blocks for a long time. Doing it on a worker keeps the
-            // caller (the game's main thread, in the mod's case) responsive.
-            var thread = new Thread(() => connect(host, port))
+            // Connecting blocks, and against a vanished peer it blocks for a while. Doing it on a worker keeps the
+            // game's main thread responsive.
+            var thread = new Thread(() => connect(host, port, expectedPeerGuid))
             {
                 IsBackground = true,
-                Name = "CaptainParty connect"
+                Name = $"CaptainParty dial {host}:{port}"
             };
 
             thread.Start();
         }
 
-        private void connect(string host, int port)
+        private void connect(string host, int port, string expectedPeerGuid)
         {
             try
             {
@@ -164,28 +197,44 @@ namespace CaptainParty.Protocol
 
                 var link = new PeerLink(client);
 
-                var hello = new HelloMessage
+                link.Send(new HelloMessage
                 {
                     ProtocolVersion = ProtocolConstants.PROTOCOL_VERSION,
                     PeerName = LocalPeerName,
                     GameVersion = GameVersion,
-                    ModSetFingerprint = ModSetFingerprint
-                };
-
-                link.Send(hello.Serialize());
+                    ModSetFingerprint = ModSetFingerprint,
+                    PeerGuid = LocalPeerGuid
+                }.Serialize());
 
                 lock (m_lock)
                 {
                     m_peers.Add(link);
                 }
-
-                StatusMessage = $"Connected to {host}:{port}, waiting for welcome";
             }
             catch (Exception ex)
             {
-                State = SessionState.Faulted;
-                StatusMessage = $"Could not connect to {host}:{port}: {ex.Message}";
+                StatusMessage = $"Could not reach {host}:{port}: {ex.Message}";
             }
+            finally
+            {
+                lock (m_lock)
+                {
+                    m_dialing.Remove(expectedPeerGuid);
+                }
+            }
+        }
+
+        public bool HasPeer(string peerGuid)
+        {
+            foreach (var peer in m_peers)
+            {
+                if (peer.PeerGuid == peerGuid)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private void acceptLoop()
@@ -294,14 +343,18 @@ namespace CaptainParty.Protocol
                 {
                     if (welcome.Accepted)
                     {
-                        LocalPeerId = welcome.AssignedPeerId;
+                        peer.PeerGuid = welcome.PeerGuid;
+                        peer.PeerName = welcome.PeerName;
+                        peer.PeerId = welcome.AssignedPeerId;
+
                         State = SessionState.Connected;
-                        StatusMessage = $"Joined as peer #{LocalPeerId}";
+                        StatusMessage = $"Trading with {welcome.PeerName}";
                     }
                     else
                     {
-                        State = SessionState.Faulted;
-                        StatusMessage = $"Rejected by host: {welcome.RejectReason}";
+                        StatusMessage = $"{welcome.PeerName ?? "Partner"} declined: {welcome.RejectReason}";
+
+                        peer.ScheduleClose(StatusMessage, TimeSpan.FromMilliseconds(250));
                     }
 
                     break;
@@ -316,12 +369,6 @@ namespace CaptainParty.Protocol
                         Payloads = commands.Payloads
                     });
 
-                    // A host is a relay as well as a participant: everyone must see everyone's commands.
-                    if (Role == SessionRole.Host)
-                    {
-                        relayToOthers(peer, commands.Serialize());
-                    }
-
                     break;
                 }
 
@@ -329,11 +376,6 @@ namespace CaptainParty.Protocol
                 {
                     m_peerTurnEnd[turnEnd.PeerId] = turnEnd.Turn;
                     m_peerStateHash[turnEnd.PeerId] = turnEnd.StateHash;
-
-                    if (Role == SessionRole.Host)
-                    {
-                        relayToOthers(peer, turnEnd.Serialize());
-                    }
 
                     break;
                 }
@@ -358,36 +400,41 @@ namespace CaptainParty.Protocol
 
         private void handleHello(PeerLink peer, HelloMessage hello)
         {
-            if (Role != SessionRole.Host)
-            {
-                return;
-            }
-
             var reject = validateHello(hello);
 
             if (reject != null)
             {
-                peer.Send(new WelcomeMessage { Accepted = false, RejectReason = reject }.Serialize());
-                peer.ScheduleClose($"Rejected {hello.PeerName}: {reject}", TimeSpan.FromMilliseconds(750));
+                peer.Send(new WelcomeMessage
+                {
+                    Accepted = false,
+                    RejectReason = reject,
+                    PeerGuid = LocalPeerGuid,
+                    PeerName = LocalPeerName
+                }.Serialize());
 
-                StatusMessage = $"Rejected {hello.PeerName}: {reject}";
+                peer.ScheduleClose($"Declined {hello.PeerName}: {reject}", TimeSpan.FromMilliseconds(750));
+
+                StatusMessage = $"Declined {hello.PeerName}: {reject}";
 
                 return;
             }
 
             peer.PeerId = m_nextPeerId++;
             peer.PeerName = hello.PeerName;
+            peer.PeerGuid = hello.PeerGuid;
 
             peer.Send(new WelcomeMessage
             {
                 Accepted = true,
                 RejectReason = string.Empty,
                 AssignedPeerId = peer.PeerId,
+                PeerGuid = LocalPeerGuid,
+                PeerName = LocalPeerName,
                 StartTurn = 0
             }.Serialize());
 
             State = SessionState.Connected;
-            StatusMessage = $"{hello.PeerName} joined as peer #{peer.PeerId}";
+            StatusMessage = $"Trading with {hello.PeerName}";
         }
 
         /// <summary>
@@ -412,17 +459,6 @@ namespace CaptainParty.Protocol
             }
 
             return null;
-        }
-
-        private void relayToOthers(PeerLink origin, byte[] frame)
-        {
-            foreach (var peer in m_peers)
-            {
-                if (!ReferenceEquals(peer, origin) && peer.PeerId >= 0)
-                {
-                    peer.Send(frame);
-                }
-            }
         }
 
         public void SendCommands(int turn, List<byte[]> payloads)

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using CaptainParty.Protocol;
 using CaptainParty.Sync;
 using Mafi;
@@ -38,7 +39,6 @@ namespace CaptainParty.Ui
         private readonly Label m_statusLabel;
         private readonly Label m_peersLabel;
         private readonly Label m_countersLabel;
-        private readonly TextField m_addressField;
 
         private string m_lastStatusRendered = string.Empty;
 
@@ -53,22 +53,11 @@ namespace CaptainParty.Ui
 
             var column = new Column(8);
 
-            m_statusLabel = new Label("Not connected".AsLoc());
-            m_peersLabel = new Label("No peers".AsLoc());
+            m_statusLabel = new Label("Looking for partners...".AsLoc());
+            m_peersLabel = new Label("No partners yet".AsLoc());
             m_countersLabel = new Label("-".AsLoc());
 
-            m_addressField = new TextField();
-            m_addressField.Text("127.0.0.1");
-            m_addressField.Placeholder("host address".AsLoc());
-
-            var buttons = new Row(8);
-            buttons.Add(new ButtonText("Host".AsLoc(), onHostClicked));
-            buttons.Add(new ButtonText("Join".AsLoc(), onJoinClicked));
-            buttons.Add(new ButtonText("Disconnect".AsLoc(), onDisconnectClicked));
-
             column.Add(m_statusLabel);
-            column.Add(m_addressField);
-            column.Add(buttons);
             column.Add(m_peersLabel);
             column.Add(m_countersLabel);
 
@@ -208,7 +197,7 @@ namespace CaptainParty.Ui
             }
 
             var session = m_service.Session;
-            var status = $"{session.Role}: {session.StatusMessage}";
+            var status = session.StatusMessage;
 
             if (status != m_lastStatusRendered)
             {
@@ -219,31 +208,34 @@ namespace CaptainParty.Ui
 
             var peers = session.DescribePeers();
 
-            m_peersLabel.Value((peers.Count == 0 ? "No peers" : string.Join("\n", peers)).AsLoc());
+            if (peers.Count > 0)
+            {
+                m_peersLabel.Value(string.Join("\n", peers).AsLoc());
+            }
+            else
+            {
+                // Distinguish "nobody is out there" from "somebody is, but we cannot play with them" - the second
+                // is a fixable problem and the player should be able to see which one they have.
+                var seen = m_service.Discovery.GetDiscovered();
+                var text = "No partners yet";
+
+                if (seen.Count > 0)
+                {
+                    var lines = new List<string> { "Seen but not paired:" };
+
+                    foreach (var party in seen)
+                    {
+                        lines.Add("  " + party.Describe(m_service.GameVersion, m_service.ModSetFingerprint));
+                    }
+
+                    text = string.Join("\n", lines);
+                }
+
+                m_peersLabel.Value(text.AsLoc());
+            }
 
             m_countersLabel.Value($"turn {m_service.Turn}   sent {m_service.CommandsSent}   received {m_service.CommandsReceived}   dropped {m_service.CommandsDropped}".AsLoc());
         }
 
-        private void onHostClicked()
-        {
-            m_service.StartHost(ProtocolConstants.DEFAULT_PORT);
-        }
-
-        private void onJoinClicked()
-        {
-            var address = m_addressField.GetText();
-
-            if (string.IsNullOrWhiteSpace(address))
-            {
-                return;
-            }
-
-            m_service.StartClient(address.Trim(), ProtocolConstants.DEFAULT_PORT);
-        }
-
-        private void onDisconnectClicked()
-        {
-            m_service.Disconnect();
-        }
     }
 }

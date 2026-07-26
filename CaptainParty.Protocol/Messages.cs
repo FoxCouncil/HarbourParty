@@ -54,6 +54,12 @@ namespace CaptainParty.Protocol
         /// <summary>Identifies the active mod set. Any difference means the two sims are not the same program.</summary>
         public string ModSetFingerprint;
 
+        /// <summary>
+        /// Stable per-run identity. In a mesh both peers discover each other simultaneously and would each dial
+        /// the other, so this is what lets them agree on a single link and drop the duplicate.
+        /// </summary>
+        public string PeerGuid;
+
         public byte[] Serialize()
         {
             var writer = new WireWriter();
@@ -63,6 +69,7 @@ namespace CaptainParty.Protocol
             writer.WriteString(PeerName);
             writer.WriteString(GameVersion);
             writer.WriteString(ModSetFingerprint);
+            writer.WriteString(PeerGuid);
 
             return writer.ToArray();
         }
@@ -74,7 +81,8 @@ namespace CaptainParty.Protocol
                 ProtocolVersion = reader.ReadInt32(),
                 PeerName = reader.ReadString(),
                 GameVersion = reader.ReadString(),
-                ModSetFingerprint = reader.ReadString()
+                ModSetFingerprint = reader.ReadString(),
+                PeerGuid = reader.ReadString()
             };
         }
     }
@@ -87,6 +95,11 @@ namespace CaptainParty.Protocol
         public string RejectReason;
 
         public int AssignedPeerId;
+
+        /// <summary>The accepting peer's own identity, so the dialler learns who it reached.</summary>
+        public string PeerGuid;
+
+        public string PeerName;
 
         /// <summary>
         /// Turn the joining peer should start scheduling its own commands into. The host picks this far enough
@@ -102,6 +115,8 @@ namespace CaptainParty.Protocol
             writer.WriteByte(Accepted ? (byte)1 : (byte)0);
             writer.WriteString(RejectReason);
             writer.WriteInt32(AssignedPeerId);
+            writer.WriteString(PeerGuid);
+            writer.WriteString(PeerName);
             writer.WriteInt32(StartTurn);
 
             return writer.ToArray();
@@ -114,6 +129,8 @@ namespace CaptainParty.Protocol
                 Accepted = reader.ReadByte() != 0,
                 RejectReason = reader.ReadString(),
                 AssignedPeerId = reader.ReadInt32(),
+                PeerGuid = reader.ReadString(),
+                PeerName = reader.ReadString(),
                 StartTurn = reader.ReadInt32()
             };
         }

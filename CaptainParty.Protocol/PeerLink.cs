@@ -38,6 +38,9 @@ namespace CaptainParty.Protocol
 
         public string PeerName { get; set; }
 
+        /// <summary>Identity learned during the handshake; matches the peer's discovery beacon.</summary>
+        public string PeerGuid { get; set; }
+
         public string RemoteEndPoint { get; }
 
         /// <summary>Non-null once the link has failed; also the reason to show the player.</summary>
