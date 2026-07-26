@@ -33,6 +33,7 @@ namespace CaptainParty
 
         private PartyService m_partyService;
         private PartyWindow m_partyWindow;
+        private TradeTab m_tradeTab;
 
         public CaptainPartyMod(ModManifest manifest)
         {
@@ -109,6 +110,8 @@ namespace CaptainParty
                 }
 
                 m_partyWindow = new PartyWindow(m_partyService, uiRoot, gameLoop, toolbar);
+
+                m_tradeTab = new TradeTab(m_partyService, resolver, gameLoop);
             }
             catch (Exception ex)
             {
@@ -135,6 +138,7 @@ namespace CaptainParty
             m_partyService?.Shutdown();
             m_partyService = null;
             m_partyWindow = null;
+            m_tradeTab = null;
 
             Log.Info(CommandTap.BuildReport());
         }
