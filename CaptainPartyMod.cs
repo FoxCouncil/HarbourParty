@@ -9,6 +9,7 @@ using Mafi.Core.GameLoop;
 using Mafi.Core.Input;
 using Mafi.Core.Mods;
 using Mafi.Core.Prototypes;
+using Mafi.Unity.Ui.Hud;
 using Mafi.Unity.UiToolkit;
 
 namespace CaptainParty
@@ -32,7 +33,7 @@ namespace CaptainParty
         public ModJsonConfig JsonConfig { get; }
 
         private PartyService m_partyService;
-        private TradeTab m_tradeTab;
+        private FriendsWindow m_friendsWindow;
 
         public CaptainPartyMod(ModManifest manifest)
         {
@@ -90,11 +91,29 @@ namespace CaptainParty
                     return;
                 }
 
-                m_tradeTab = new TradeTab(m_partyService, resolver, gameLoop, resolver.Resolve<ProtosDb>());
+                m_friendsWindow = new FriendsWindow(m_partyService, resolver.Resolve<ProtosDb>(), uiRoot, gameLoop, tryResolveToolbar(resolver));
             }
             catch (Exception ex)
             {
                 Log.Info($"CaptainParty: party panel not created ({ex.GetType().Name}: {ex.Message}). This is expected in a headless game.");
+            }
+        }
+
+        /// <summary>
+        /// The toolbar is optional: without it the window simply has no button, which is worth a warning rather
+        /// than a failed load.
+        /// </summary>
+        private ToolbarHud tryResolveToolbar(DependencyResolver resolver)
+        {
+            try
+            {
+                return resolver.Resolve<ToolbarHud>();
+            }
+            catch (Exception ex)
+            {
+                Log.Info($"CaptainParty: no toolbar available ({ex.GetType().Name}).");
+
+                return null;
             }
         }
 
@@ -116,7 +135,7 @@ namespace CaptainParty
         {
             m_partyService?.Shutdown();
             m_partyService = null;
-            m_tradeTab = null;
+            m_friendsWindow = null;
 
         }
     }
