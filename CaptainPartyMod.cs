@@ -59,15 +59,11 @@ namespace CaptainParty
 
         public void Initialize(DependencyResolver resolver, bool gameWasLoaded)
         {
-            var serializer = new CommandSerializer(resolver.Resolve<SpecialSerializerFactories>());
-
-            CommandTap.Attach(resolver.Resolve<IInputScheduler>(), serializer);
-
             var gameLoop = resolver.Resolve<IGameLoopEvents>();
 
             // The real game version, not the mod's: two peers on different game builds diverge immediately, and
             // rejecting that at the handshake is the entire point of the field.
-            m_partyService = new PartyService(serializer, resolver.Resolve<IInputScheduler>(), gameLoop, GameVersion.FULL_VERSION, buildModSetFingerprint(resolver));
+            m_partyService = new PartyService(resolver.Resolve<ProtosDb>(), gameLoop, GameVersion.FULL_VERSION, buildModSetFingerprint(resolver));
 
             tryCreateUi(resolver, gameLoop);
         }
@@ -121,7 +117,6 @@ namespace CaptainParty
             m_partyService = null;
             m_tradeTab = null;
 
-            Log.Info(CommandTap.BuildReport());
         }
     }
 }

@@ -91,7 +91,7 @@ namespace CaptainParty.TestPeer
             var totalReceived = 0;
             var totalSent = 0;
             var announced = new HashSet<string>();
-            var echoQueue = new Queue<List<byte[]>>();
+            var nextOfferId = 1;
 
             while (!isCancelled())
             {
@@ -113,69 +113,50 @@ namespace CaptainParty.TestPeer
                     return;
                 }
 
-                if (options.ChatterEveryTurns == 0 && turn == 0 && session.State == SessionState.Connected)
+                if (turn == 0 && session.State == SessionState.Connected)
                 {
-                    Console.WriteLine("[peer] paired. Build something in the game and it should appear below.");
+                    Console.WriteLine("[peer] paired. Send goods from the game's trading dock and they will show up here.");
+                    ++turn;
                 }
 
-                InboundCommands inbound;
+                InboundTrade trade;
 
-                while ((inbound = session.TryTakeCommands()) != null)
+                while ((trade = session.TryTakeTrade()) != null)
                 {
-                    if (inbound.Payloads.Count == 0)
+                    ++totalReceived;
+
+                    Console.WriteLine($"[recv] {trade.Quantity} x '{trade.ProductId}' from {trade.SenderName}");
+
+                    // A test partner accepts everything: there is no world here to run out of room in.
+                    session.SendTradeResult(trade.From, new TradeResultMessage
                     {
-                        continue;
-                    }
+                        OfferId = trade.OfferId,
+                        QuantityAccepted = trade.Quantity,
+                        Message = "accepted by the test peer"
+                    });
 
-                    totalReceived += inbound.Payloads.Count;
-
-                    Console.WriteLine($"[recv] turn {inbound.Turn} from peer #{inbound.OriginPeerId}: {inbound.Payloads.Count} command(s), {totalBytes(inbound.Payloads)} B total");
-
-                    foreach (var payload in inbound.Payloads)
-                    {
-                        Console.WriteLine($"         {describePayload(payload)}");
-                    }
-
-                    // Echo mode sends the exact bytes back, so a single game can prove the whole path:
-                    // serialize, wire, deserialize, schedule into the simulation. Whatever was built appears a
-                    // second time, built from the round-tripped command rather than from the original click.
                     if (options.Echo)
                     {
-                        echoQueue.Enqueue(inbound.Payloads);
+                        // Send the same goods straight back, so one game can see a full round trip.
+                        session.SendTradeOffer(new TradeOfferMessage
+                        {
+                            OfferId = nextOfferId++,
+                            ProductId = trade.ProductId,
+                            Quantity = trade.Quantity,
+                            SenderName = options.Name
+                        });
 
-                        Console.WriteLine($"[echo] queued {inbound.Payloads.Count} command(s) to send back");
+                        ++totalSent;
+
+                        Console.WriteLine($"[echo] sent {trade.Quantity} x '{trade.ProductId}' back");
                     }
                 }
 
-                // Only participate in turns once actually in a session; before that there is nobody to talk to.
-                if (session.State == SessionState.Connected)
+                InboundTradeResult result;
+
+                while ((result = session.TryTakeTradeResult()) != null)
                 {
-                    var payloads = new List<byte[]>();
-
-                    while (echoQueue.Count > 0)
-                    {
-                        var echoed = echoQueue.Dequeue();
-
-                        payloads.AddRange(echoed);
-                        totalSent += echoed.Count;
-
-                        Console.WriteLine($"[echo] turn {turn}: sending {echoed.Count} command(s) back");
-                    }
-
-                    if (options.ChatterEveryTurns > 0 && turn > 0 && turn % options.ChatterEveryTurns == 0)
-                    {
-                        // A synthetic payload. The mod will fail to deserialize this as a real command, which is
-                        // itself worth seeing: it proves bad input surfaces as a handled error rather than a crash.
-                        payloads.Add(makeSyntheticPayload(turn, options.Name));
-                        ++totalSent;
-
-                        Console.WriteLine($"[send] turn {turn}: 1 synthetic command");
-                    }
-
-                    session.SendCommands(turn, payloads);
-                    session.SendTurnEnd(turn, 0);
-
-                    ++turn;
+                    Console.WriteLine($"[result] partner accepted {result.QuantityAccepted} ({result.Message})");
                 }
 
                 Thread.Sleep(TURN_INTERVAL_MS);

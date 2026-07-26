@@ -11,11 +11,11 @@ namespace CaptainParty.Protocol
         /// <summary>Host's answer to <see cref="Hello"/>: accepted (with an assigned peer id) or rejected.</summary>
         Welcome = 2,
 
-        /// <summary>Commands a peer produced during one lockstep turn.</summary>
-        Commands = 3,
+        /// <summary>A shipment of goods sent to a partner.</summary>
+        TradeOffer = 3,
 
-        /// <summary>"That is all of my commands for this turn." Sent every turn, even when there are none.</summary>
-        TurnEnd = 4,
+        /// <summary>Confirms what a partner did with a shipment.</summary>
+        TradeResult = 4,
 
         /// <summary>Round-trip probe, used to measure latency and to notice a dead peer.</summary>
         Ping = 5,
@@ -137,93 +137,79 @@ namespace CaptainParty.Protocol
     }
 
     /// <summary>
-    /// A peer's commands for one turn.
+    /// Goods sent from one captain to another.
     /// </summary>
     /// <remarks>
-    /// Payloads are opaque here on purpose. This assembly has no idea what a Captain of Industry command is, which
-    /// is precisely what lets the test peer relay and inspect traffic without linking the game.
+    /// The product is identified by its prototype id string rather than an index, so it stays meaningful across
+    /// different mod sets and game versions: an unknown id is a clean "I cannot accept that" instead of silently
+    /// resolving to whatever happens to sit at that index on the other machine.
     /// </remarks>
-    public sealed class CommandsMessage
+    public sealed class TradeOfferMessage
     {
-        public int Turn;
-        public int OriginPeerId;
-        public List<byte[]> Payloads = new List<byte[]>();
+        /// <summary>Lets the sender match a result back to the shipment it belongs to.</summary>
+        public int OfferId;
+
+        public string ProductId;
+        public int Quantity;
+        public string SenderName;
 
         public byte[] Serialize()
         {
             var writer = new WireWriter();
 
-            writer.WriteByte((byte)MessageType.Commands);
-            writer.WriteInt32(Turn);
-            writer.WriteInt32(OriginPeerId);
-            writer.WriteInt32(Payloads.Count);
-
-            foreach (var payload in Payloads)
-            {
-                writer.WriteBytes(payload);
-            }
+            writer.WriteByte((byte)MessageType.TradeOffer);
+            writer.WriteInt32(OfferId);
+            writer.WriteString(ProductId);
+            writer.WriteInt32(Quantity);
+            writer.WriteString(SenderName);
 
             return writer.ToArray();
         }
 
-        public static CommandsMessage Deserialize(WireReader reader)
+        public static TradeOfferMessage Deserialize(WireReader reader)
         {
-            var message = new CommandsMessage
+            return new TradeOfferMessage
             {
-                Turn = reader.ReadInt32(),
-                OriginPeerId = reader.ReadInt32()
+                OfferId = reader.ReadInt32(),
+                ProductId = reader.ReadString(),
+                Quantity = reader.ReadInt32(),
+                SenderName = reader.ReadString()
             };
-
-            var count = reader.ReadInt32();
-
-            for (var i = 0; i < count; ++i)
-            {
-                message.Payloads.Add(reader.ReadBytes());
-            }
-
-            return message;
         }
     }
 
     /// <summary>
-    /// Marks a peer as done issuing commands for a turn.
+    /// What the receiving captain managed to do with a shipment.
     /// </summary>
     /// <remarks>
-    /// This is the heart of lockstep. A peer may not advance past turn N until every peer has declared turn N
-    /// finished, because a command arriving after the turn was simulated would apply at a different step on
-    /// different machines, which is a desync. Sent unconditionally, including for empty turns, since "no commands"
-    /// and "commands not arrived yet" have to be distinguishable.
+    /// Partial acceptance is normal rather than an error: the receiver may not have room for everything. Telling
+    /// the sender exactly how much landed is what lets the remainder be returned instead of quietly vanishing.
     /// </remarks>
-    public sealed class TurnEndMessage
+    public sealed class TradeResultMessage
     {
-        public int Turn;
-        public int PeerId;
-
-        /// <summary>
-        /// Hash of the sender's simulation state, or 0 when not computed this turn. Comparing these is how a
-        /// desync gets caught near the turn that caused it instead of minutes later.
-        /// </summary>
-        public long StateHash;
+        public int OfferId;
+        public int QuantityAccepted;
+        public string Message;
 
         public byte[] Serialize()
         {
             var writer = new WireWriter();
 
-            writer.WriteByte((byte)MessageType.TurnEnd);
-            writer.WriteInt32(Turn);
-            writer.WriteInt32(PeerId);
-            writer.WriteInt64(StateHash);
+            writer.WriteByte((byte)MessageType.TradeResult);
+            writer.WriteInt32(OfferId);
+            writer.WriteInt32(QuantityAccepted);
+            writer.WriteString(Message);
 
             return writer.ToArray();
         }
 
-        public static TurnEndMessage Deserialize(WireReader reader)
+        public static TradeResultMessage Deserialize(WireReader reader)
         {
-            return new TurnEndMessage
+            return new TradeResultMessage
             {
-                Turn = reader.ReadInt32(),
-                PeerId = reader.ReadInt32(),
-                StateHash = reader.ReadInt64()
+                OfferId = reader.ReadInt32(),
+                QuantityAccepted = reader.ReadInt32(),
+                Message = reader.ReadString()
             };
         }
     }
@@ -298,14 +284,14 @@ namespace CaptainParty.Protocol
                     return WelcomeMessage.Deserialize(reader);
                 }
 
-                case MessageType.Commands:
+                case MessageType.TradeOffer:
                 {
-                    return CommandsMessage.Deserialize(reader);
+                    return TradeOfferMessage.Deserialize(reader);
                 }
 
-                case MessageType.TurnEnd:
+                case MessageType.TradeResult:
                 {
-                    return TurnEndMessage.Deserialize(reader);
+                    return TradeResultMessage.Deserialize(reader);
                 }
 
                 case MessageType.Ping:

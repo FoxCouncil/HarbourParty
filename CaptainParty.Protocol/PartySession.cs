@@ -22,14 +22,22 @@ namespace CaptainParty.Protocol
         Faulted
     }
 
-    /// <summary>
-    /// Describes what arrived from the network, in the order it should be applied.
-    /// </summary>
-    public sealed class InboundCommands
+    /// <summary>A shipment that arrived from a partner, waiting to be accepted into the world.</summary>
+    public sealed class InboundTrade
     {
-        public int Turn;
-        public int OriginPeerId;
-        public List<byte[]> Payloads;
+        public int OfferId;
+        public string ProductId;
+        public int Quantity;
+        public string SenderName;
+        public PeerLink From;
+    }
+
+    /// <summary>A partner's answer to something we sent them.</summary>
+    public sealed class InboundTradeResult
+    {
+        public int OfferId;
+        public int QuantityAccepted;
+        public string Message;
     }
 
     /// <summary>
@@ -50,12 +58,8 @@ namespace CaptainParty.Protocol
     {
         private readonly object m_lock = new object();
         private readonly List<PeerLink> m_peers = new List<PeerLink>();
-        private readonly Queue<InboundCommands> m_readyCommands = new Queue<InboundCommands>();
-
-        /// <summary>Turns each peer has declared finished, keyed by peer id.</summary>
-        private readonly Dictionary<int, int> m_peerTurnEnd = new Dictionary<int, int>();
-
-        private readonly Dictionary<int, long> m_peerStateHash = new Dictionary<int, long>();
+        private readonly Queue<InboundTrade> m_inboundTrades = new Queue<InboundTrade>();
+        private readonly Queue<InboundTradeResult> m_inboundResults = new Queue<InboundTradeResult>();
 
         /// <summary>How many ports to try before giving up, so several instances can coexist on one machine.</summary>
         private const int PORT_SCAN_RANGE = 8;
@@ -345,11 +349,6 @@ namespace CaptainParty.Protocol
             peer.Dispose();
             m_peers.RemoveAt(index);
 
-            if (peer.PeerId >= 0)
-            {
-                m_peerTurnEnd.Remove(peer.PeerId);
-                m_peerStateHash.Remove(peer.PeerId);
-            }
         }
 
         private void handleMessage(PeerLink peer, object message)
@@ -384,22 +383,28 @@ namespace CaptainParty.Protocol
                     break;
                 }
 
-                case CommandsMessage commands:
+                case TradeOfferMessage offer:
                 {
-                    m_readyCommands.Enqueue(new InboundCommands
+                    m_inboundTrades.Enqueue(new InboundTrade
                     {
-                        Turn = commands.Turn,
-                        OriginPeerId = commands.OriginPeerId,
-                        Payloads = commands.Payloads
+                        OfferId = offer.OfferId,
+                        ProductId = offer.ProductId,
+                        Quantity = offer.Quantity,
+                        SenderName = offer.SenderName,
+                        From = peer
                     });
 
                     break;
                 }
 
-                case TurnEndMessage turnEnd:
+                case TradeResultMessage result:
                 {
-                    m_peerTurnEnd[turnEnd.PeerId] = turnEnd.Turn;
-                    m_peerStateHash[turnEnd.PeerId] = turnEnd.StateHash;
+                    m_inboundResults.Enqueue(new InboundTradeResult
+                    {
+                        OfferId = result.OfferId,
+                        QuantityAccepted = result.QuantityAccepted,
+                        Message = result.Message
+                    });
 
                     break;
                 }
@@ -494,28 +499,16 @@ namespace CaptainParty.Protocol
             return null;
         }
 
-        public void SendCommands(int turn, List<byte[]> payloads)
+        /// <summary>Sends goods to every partner. With one partner this is simply "send it to them".</summary>
+        public void SendTradeOffer(TradeOfferMessage offer)
         {
-            var frame = new CommandsMessage
-            {
-                Turn = turn,
-                OriginPeerId = LocalPeerId,
-                Payloads = payloads
-            }.Serialize();
-
-            broadcast(frame);
+            broadcast(offer.Serialize());
         }
 
-        public void SendTurnEnd(int turn, long stateHash)
+        /// <summary>Answers a shipment on the link it arrived on, so the sender learns what actually landed.</summary>
+        public void SendTradeResult(PeerLink to, TradeResultMessage result)
         {
-            var frame = new TurnEndMessage
-            {
-                Turn = turn,
-                PeerId = LocalPeerId,
-                StateHash = stateHash
-            }.Serialize();
-
-            broadcast(frame);
+            to?.Send(result.Serialize());
         }
 
         private void broadcast(byte[] frame)
@@ -529,65 +522,19 @@ namespace CaptainParty.Protocol
             }
         }
 
-        /// <summary>
-        /// Takes the next batch of received commands, or null when none are pending.
-        /// </summary>
-        public InboundCommands TryTakeCommands()
+        public InboundTrade TryTakeTrade()
         {
             lock (m_lock)
             {
-                return m_readyCommands.Count > 0 ? m_readyCommands.Dequeue() : null;
+                return m_inboundTrades.Count > 0 ? m_inboundTrades.Dequeue() : null;
             }
         }
 
-        /// <summary>
-        /// Whether every connected peer has declared the given turn finished. The caller must not simulate past a
-        /// turn until this is true, or the peers will diverge.
-        /// </summary>
-        public bool AllPeersEndedTurn(int turn)
+        public InboundTradeResult TryTakeTradeResult()
         {
             lock (m_lock)
             {
-                foreach (var peer in m_peers)
-                {
-                    if (peer.PeerId < 0)
-                    {
-                        // Still mid-handshake, so it owes us nothing yet.
-                        continue;
-                    }
-
-                    if (!m_peerTurnEnd.TryGetValue(peer.PeerId, out var ended) || ended < turn)
-                    {
-                        return false;
-                    }
-                }
-
-                return true;
-            }
-        }
-
-        /// <summary>
-        /// Returns the peer id whose state hash disagrees with the given local hash, or -1 when all agree. Peers
-        /// that reported 0 are treated as "did not compute one" and skipped.
-        /// </summary>
-        public int FindDesyncedPeer(long localHash)
-        {
-            if (localHash == 0)
-            {
-                return -1;
-            }
-
-            lock (m_lock)
-            {
-                foreach (var entry in m_peerStateHash)
-                {
-                    if (entry.Value != 0 && entry.Value != localHash)
-                    {
-                        return entry.Key;
-                    }
-                }
-
-                return -1;
+                return m_inboundResults.Count > 0 ? m_inboundResults.Dequeue() : null;
             }
         }
 
@@ -608,9 +555,8 @@ namespace CaptainParty.Protocol
                 }
 
                 m_peers.Clear();
-                m_peerTurnEnd.Clear();
-                m_peerStateHash.Clear();
-                m_readyCommands.Clear();
+                m_inboundTrades.Clear();
+                m_inboundResults.Clear();
             }
 
             try
