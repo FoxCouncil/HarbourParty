@@ -40,10 +40,15 @@ namespace CaptainParty.Ui
 
             m_window = new Window("Trade with Friends".AsLoc(), false);
             m_window.MakeMovableAndEnablePositionSaving();
-            // Width only. Window derives from Column and lays its children out in flow, so pinning a height
-            // makes the frame a fixed-size element and pushes everything added after it below the window.
-            m_window.WindowWidth(520);
-            m_window.Add(m_content.Root);
+            // Per the Window docs: WindowSize sets the MAXIMUM size, and content that exceeds it must live in a
+            // scroller or it spills outside the frame - which is exactly what happened when this content grew
+            // past a fixed 620px height. Height is a screen percentage so the window still fits small displays.
+            m_window.WindowSize(520, Percent.FromFloat(0.7f));
+
+            var scroller = new ScrollColumn();
+            scroller.Add(m_content.Root);
+
+            m_window.Add(scroller);
 
             gameLoop.RenderUpdate.AddNonSaveable(this, onRenderUpdate);
 
