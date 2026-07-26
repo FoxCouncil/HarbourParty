@@ -5,6 +5,8 @@ using Mafi;
 using Mafi.Core.Products;
 using Mafi.Core.Prototypes;
 using Mafi.Localization;
+using Mafi.Collections;
+using Mafi.Unity.Ui.Library;
 using Mafi.Unity.UiToolkit.Component;
 using Mafi.Unity.UiToolkit.Library;
 
@@ -38,10 +40,12 @@ namespace CaptainParty.Ui
         private readonly Column m_partnerRequestsList;
         private readonly Column m_activityList;
         private readonly Label m_resultLabel;
-        private readonly Icon m_previewIcon;
         private readonly Label m_previewLabel;
-        private readonly TextField m_productField;
+        private readonly SingleProductPickerUi m_productPicker;
         private readonly TextField m_quantityField;
+
+        /// <summary>Whatever the picker currently has selected. None until the player chooses something.</summary>
+        private Option<ProductProto> m_selectedProduct = Option<ProductProto>.None;
 
         /// <summary>
         /// What the lists last rendered. Rebuilding rows every frame would churn the whole UI sixty times a
@@ -73,9 +77,16 @@ namespace CaptainParty.Ui
             m_partnerRequestsList = new Column(6);
             m_activityList = new Column(2);
 
-            m_productField = new TextField();
-            m_productField.Placeholder("Product name".AsLoc());
-            m_productField.Width(210);
+            // The game's own product picker: a searchable popup grid of icons, exactly as the Loans tab uses.
+            // Far better than typing a name, and it can only ever produce a product that actually exists.
+            m_productPicker = new SingleProductPickerUi(
+                allTradeableProducts,
+                product => m_selectedProduct = Option.Some(product),
+                () => m_selectedProduct,
+                () => m_selectedProduct = Option<ProductProto>.None,
+                null,
+                false,
+                false);
 
             m_quantityField = new TextField();
             m_quantityField.Placeholder("Amount".AsLoc());
@@ -84,7 +95,6 @@ namespace CaptainParty.Ui
             m_resultLabel = new Label("".AsLoc());
             m_resultLabel.TinyFontSize();
 
-            m_previewIcon = new Icon();
             m_previewLabel = new Label("".AsLoc());
             m_previewLabel.TinyFontSize();
 
@@ -121,8 +131,7 @@ namespace CaptainParty.Ui
 
             var entryRow = new Row(6);
             entryRow.AlignItemsCenter();
-            entryRow.Add(m_previewIcon);
-            entryRow.Add(m_productField);
+            entryRow.Add(m_productPicker);
             entryRow.Add(m_quantityField);
 
             var buttonRow = new Row(6);
@@ -169,6 +178,22 @@ namespace CaptainParty.Ui
             return row;
         }
 
+        /// <summary>
+        /// Everything the picker offers. Any product the game knows about can be asked for, since a friend may be
+        /// producing something this captain has never made.
+        /// </summary>
+        private Lyst<ProductProto> allTradeableProducts()
+        {
+            var products = new Lyst<ProductProto>();
+
+            foreach (var product in m_protosDb.All<ProductProto>())
+            {
+                products.Add(product);
+            }
+
+            return products;
+        }
+
         private ProductProto findProduct(string text)
         {
             if (string.IsNullOrWhiteSpace(text))
@@ -192,12 +217,12 @@ namespace CaptainParty.Ui
 
         private bool readInputs(out ProductProto product, out int quantity)
         {
-            product = findProduct(m_productField.GetText());
+            product = m_selectedProduct.ValueOrNull;
             quantity = 0;
 
             if (product == null)
             {
-                m_resultLabel.Value($"There is no product called '{m_productField.GetText()}'.".AsLoc());
+                m_resultLabel.Value("Pick a product first.".AsLoc());
 
                 return false;
             }
@@ -259,26 +284,19 @@ namespace CaptainParty.Ui
         /// </remarks>
         private void refreshPreview()
         {
-            var text = m_productField.GetText();
+            var product = m_selectedProduct.ValueOrNull;
+            var text = product?.Id.Value ?? "";
 
             if (text == m_lastPreviewText)
             {
                 return;
             }
 
+            m_lastPreviewText = text;
 
-            var product = findProduct(text);
-
-            if (product == null)
-            {
-                m_previewIcon.Empty(true);
-                m_previewLabel.Value((string.IsNullOrWhiteSpace(text) ? "" : "No product by that name.").AsLoc());
-
-                return;
-            }
-
-            m_previewIcon.Value(product.IconPath, null);
-            m_previewLabel.Value($"{product.Strings.Name.TranslatedString} - you have {m_service.Goods.CountAvailable(product)}".AsLoc());
+            m_previewLabel.Value(product == null
+                ? "".AsLoc()
+                : $"You have {m_service.Goods.CountAvailable(product)} {product.Strings.Name.TranslatedString}".AsLoc());
         }
 
         private void refreshOurRequests()
