@@ -88,7 +88,7 @@ namespace CaptainParty.Sync
             }
             else
             {
-                Log.Info($"CaptainParty: listening on {m_session.BoundPort}, looking for other captains.");
+                Log.Info($"CaptainParty: listening on port {m_session.BoundPort}, looking for other captains.");
             }
         }
 

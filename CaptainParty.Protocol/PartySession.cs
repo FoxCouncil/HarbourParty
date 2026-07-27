@@ -150,7 +150,8 @@ namespace CaptainParty.Protocol
 
                     BoundPort = port;
                     State = SessionState.Listening;
-                    StatusMessage = $"Looking for partners on port {port}";
+                    // Port numbers belong in the log, not in front of a player.
+                    StatusMessage = "Looking for friends on your network...";
 
                     m_acceptThread = new Thread(acceptLoop)
                     {
