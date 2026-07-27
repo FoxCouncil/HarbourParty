@@ -219,10 +219,19 @@ namespace CaptainParty.Ui
 
             foreach (var product in m_protosDb.All<ProductProto>())
             {
-                if (m_unlockedProtos == null || m_unlockedProtos.IsUnlocked(product))
+                if (m_unlockedProtos != null && !m_unlockedProtos.IsUnlocked(product))
                 {
-                    products.Add(product);
+                    continue;
                 }
+
+                // Virtual products - electricity, heat, space research points - have no physical form to load
+                // onto a ship, so offering them here would be offering something that can never arrive.
+                if (product is VirtualProductProto)
+                {
+                    continue;
+                }
+
+                products.Add(product);
             }
 
             return products;
