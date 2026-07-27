@@ -310,7 +310,9 @@ namespace CaptainParty.Ui
                         ? "Unknown product.".AsLoc()
                         : $"Send {captured.Strings.Name.TranslatedString} to this captain.".AsLoc();
 
-                    var send = new ButtonText(Button.Primary, "Send".AsLoc(), () =>
+                    var cooling = m_service.CooldownRemaining();
+
+                    var send = new ButtonText(Button.Primary, (cooling > TimeSpan.Zero ? "Wait" : "Send").AsLoc(), () =>
                     {
                         if (captured == null)
                         {

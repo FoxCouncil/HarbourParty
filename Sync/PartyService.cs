@@ -36,6 +36,25 @@ namespace CaptainParty.Sync
         /// <summary>How many ledger lines to keep. The log panel is a fixed height, so older lines just scroll.</summary>
         private const int MAX_LOG_ENTRIES = 30;
 
+        /// <summary>
+        /// Cooldown after a shipment before the same captain can be sent to again.
+        /// </summary>
+        /// <remarks>
+        /// Trading between worlds bypasses the logistics that make production interesting, so it is deliberately
+        /// slow. Scaled by amount rather than flat: a five-unit favour should not cost the same wait as emptying
+        /// a warehouse, or the cheapest play becomes hoarding everything into one huge dump per cooldown.
+        /// </remarks>
+        private static readonly TimeSpan BASE_COOLDOWN = TimeSpan.FromMinutes(1);
+
+        /// <summary>Extra wait per unit shipped, so a big shipment costs proportionally more.</summary>
+        private static readonly TimeSpan COOLDOWN_PER_UNIT = TimeSpan.FromMilliseconds(24);
+
+        /// <summary>Ceiling so an accidental huge shipment cannot lock trading out for an evening.</summary>
+        private static readonly TimeSpan MAX_COOLDOWN = TimeSpan.FromMinutes(10);
+
+        /// <summary>When each captain can next be shipped to, keyed by their guid.</summary>
+        private readonly Dictionary<string, DateTime> m_cooldownUntil = new Dictionary<string, DateTime>();
+
         private readonly PartySession m_session = new PartySession();
         private readonly LanDiscovery m_discovery = new LanDiscovery();
         private readonly ProtosDb m_protosDb;
@@ -202,6 +221,13 @@ namespace CaptainParty.Sync
                 return "No captain to trade with.";
             }
 
+            var blockedFor = CooldownRemaining();
+
+            if (blockedFor > TimeSpan.Zero)
+            {
+                return $"Shipping again in {describe(blockedFor)}.";
+            }
+
             var withdrawn = Goods.Withdraw(product, quantity);
 
             if (withdrawn <= 0)
@@ -217,11 +243,56 @@ namespace CaptainParty.Sync
                 SenderName = m_session.LocalPeerName
             });
 
+            startCooldown(withdrawn);
+
             var message = $"Sent {withdrawn} {product.Strings.Name.TranslatedString}";
 
             note(product, -withdrawn, describePartners());
 
             return message;
+        }
+
+        /// <summary>How long until anything can be shipped again, or zero when ready.</summary>
+        public TimeSpan CooldownRemaining()
+        {
+            var longest = TimeSpan.Zero;
+            var now = DateTime.UtcNow;
+
+            foreach (var entry in m_cooldownUntil)
+            {
+                var left = entry.Value - now;
+
+                if (left > longest)
+                {
+                    longest = left;
+                }
+            }
+
+            return longest;
+        }
+
+        private void startCooldown(int amount)
+        {
+            var wait = BASE_COOLDOWN + TimeSpan.FromTicks(COOLDOWN_PER_UNIT.Ticks * Math.Max(amount, 0));
+
+            if (wait > MAX_COOLDOWN)
+            {
+                wait = MAX_COOLDOWN;
+            }
+
+            var until = DateTime.UtcNow + wait;
+
+            foreach (var captain in m_session.Captains)
+            {
+                m_cooldownUntil[captain.PeerGuid] = until;
+            }
+        }
+
+        private static string describe(TimeSpan span)
+        {
+            return span.TotalMinutes >= 1
+                ? $"{(int)span.TotalMinutes}m {span.Seconds}s"
+                : $"{Math.Max(span.Seconds, 1)}s";
         }
 
         private void drainInboundTrades()
