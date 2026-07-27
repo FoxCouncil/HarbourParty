@@ -273,8 +273,12 @@ namespace CaptainParty.Ui
                     amountField.Width(70);
                     amountField.Text(Math.Min(DEFAULT_OFFER, Math.Max(availableNow, 0)).ToString());
 
-                    var haveLabel = new Label($"/ {availableNow}".AsLoc());
-                    haveLabel.Tooltip($"You have {availableNow} in storage.".AsLoc(), false, false, false);
+                    // The game's seven-segment readout, as used for loan amounts and stat panels.
+                    var haveDisplay = new Display();
+                    haveDisplay.MinDigits(3);
+                    haveDisplay.Large();
+                    haveDisplay.SetValue(availableNow.ToString().AsLoc());
+                    haveDisplay.Tooltip($"You have {availableNow} in storage.".AsLoc(), false, false, false);
 
                     amountField.Tooltip("How much to send. You cannot offer more than you have.".AsLoc(), false, false, false);
 
@@ -312,7 +316,7 @@ namespace CaptainParty.Ui
                     action.AlignItemsCenter();
                     action.Add(new Label("Offer:".AsLoc()));
                     action.Add(amountField);
-                    action.Add(haveLabel);
+                    action.Add(haveDisplay);
                     action.Add(send);
 
                     m_partnerRequestsList.Add(productRow(product, line.ProductId, 0, null, action));
