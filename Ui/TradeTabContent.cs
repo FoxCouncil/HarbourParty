@@ -82,9 +82,9 @@ namespace CaptainParty.Ui
             m_resultLabel.TinyFontSize();
 
             m_root.Add(buildNeedsSection());
-            m_root.Add(sectionWith("Requests".AsLoc(), m_partnerRequestsList));
-            m_root.Add(sectionWith("Recent shipments".AsLoc(), m_activityList));
-            m_root.Add(sectionWith("Captains on your network".AsLoc(), m_captainsList));
+            m_root.Add(sectionWith("Requests".AsLoc(), "What other captains on your network are short of. Offer them anything you can spare.".AsLoc(), m_partnerRequestsList));
+            m_root.Add(sectionWith("Recent shipments".AsLoc(), "Goods sent and received in this session.".AsLoc(), m_activityList));
+            m_root.Add(sectionWith("Captains on your network".AsLoc(), "Other players running Captain Party on this network. They connect automatically.".AsLoc(), m_captainsList));
         }
 
         /// <summary>
@@ -95,10 +95,11 @@ namespace CaptainParty.Ui
         /// <see cref="Window.Body"/>. Adding straight to the panel puts children outside its frame, which is what
         /// made these look broken the first time they were tried.
         /// </remarks>
-        private UiComponent sectionWith(LocStrFormatted title, UiComponent body)
+        private UiComponent sectionWith(LocStrFormatted title, LocStrFormatted tooltip, UiComponent body)
         {
             var panel = new PanelWithHeader(title);
             panel.Width(Percent.Hundred);
+            panel.TitleTooltip(tooltip);
 
             panel.BodyAdd(body);
 
@@ -117,6 +118,7 @@ namespace CaptainParty.Ui
         {
             var panel = new PanelWithHeader("Needs".AsLoc());
             panel.Width(Percent.Hundred);
+            panel.TitleTooltip("Products you want from your friends. They see this list and can send you some.".AsLoc());
 
             m_needsPicker = new MultipleProductsPickerUi(
                 allTradeableProducts,
@@ -259,6 +261,13 @@ namespace CaptainParty.Ui
                     amountField.Text(Math.Min(DEFAULT_OFFER, Math.Max(availableNow, 0)).ToString());
 
                     var haveLabel = new Label($"/ {availableNow}".AsLoc());
+                    haveLabel.Tooltip($"You have {availableNow} in storage.".AsLoc(), false, false, false);
+
+                    amountField.Tooltip("How much to send. You cannot offer more than you have.".AsLoc(), false, false, false);
+
+                    var sendTooltip = captured == null
+                        ? "Unknown product.".AsLoc()
+                        : $"Send {captured.Strings.Name.TranslatedString} to this captain.".AsLoc();
 
                     var send = new ButtonText("Send".AsLoc(), () =>
                     {
@@ -283,6 +292,8 @@ namespace CaptainParty.Ui
 
                         m_resultLabel.Value(m_service.SendGoods(captured, Math.Min(amount, MAX_PER_SHIPMENT)).AsLoc());
                     });
+
+                    send.Tooltip(sendTooltip, false, false, false);
 
                     var action = new Row(4);
                     action.AlignItemsCenter();
