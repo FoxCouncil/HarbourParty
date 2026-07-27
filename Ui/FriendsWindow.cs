@@ -84,7 +84,9 @@ namespace CaptainParty.Ui
         public FriendsWindow(PartyService service, ProtosDb protosDb, UnlockedProtosDbForUi unlockedProtos, UiRoot uiRoot, IGameLoopEvents gameLoop, ToolbarHud toolbar, AssetsDb assetsDb, string modRootPath)
         {
             m_unlockedProtos = unlockedProtos;
-            m_iconPath = registerOwnAssets(assetsDb, modRootPath);
+            // The UI loads icons through UiRoot.AssetsDb, which is not the instance the resolver hands out.
+            // Registering on the resolver copy meant the loader was never consulted and the icon never appeared.
+            m_iconPath = registerOwnAssets(uiRoot?.AssetsDb ?? assetsDb, modRootPath);
             m_protosDb = protosDb;
 
             m_uiRoot = uiRoot;
