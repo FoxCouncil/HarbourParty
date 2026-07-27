@@ -369,14 +369,41 @@ namespace CaptainParty.Ui
                 m_selectedCaptainGuid = captains[0].PeerGuid;
             }
 
+            // RadioGroup owns the mutual exclusion and the selected visual; it is documented as not being a
+            // container, so the cards are laid out here and each card's radio is registered in order.
+            var group = new RadioGroup();
             var row = new Row(8);
+            var selectedIndex = 0;
 
-            foreach (var captain in captains)
+            for (var i = 0; i < captains.Count; ++i)
             {
-                row.Add(captainCard(captain));
+                var captain = captains[i];
+                var index = i;
+
+                if (captain.PeerGuid == m_selectedCaptainGuid)
+                {
+                    selectedIndex = i;
+                }
+
+                row.Add(captainCard(captain, group, () => selectCaptain(index)));
             }
 
+            group.OnChanged(index => selectCaptain(index));
+
             m_captainsList.Add(row);
+
+            // notify: false - this is restoring the existing selection, not the player making a choice.
+            group.Select(selectedIndex, false);
+        }
+
+        private void selectCaptain(int index)
+        {
+            var captains = m_service.Session.Captains;
+
+            if (index >= 0 && index < captains.Count)
+            {
+                m_selectedCaptainGuid = captains[index].PeerGuid;
+            }
         }
 
         private static int indexOfGuid(IReadOnlyList<CaptainInfo> captains, string wanted)
@@ -393,18 +420,16 @@ namespace CaptainParty.Ui
         }
 
         /// <summary>
-        /// A captain as a single clickable profile card.
+        /// A captain as a clickable profile card: portrait, rule, name, and the group's radio mark.
         /// </summary>
         /// <remarks>
-        /// Uses the toggle-group button style, which is what the game uses for a set of mutually exclusive
-        /// choices - so the selected captain is styled as selected by the game itself rather than by a border
-        /// hand-drawn here.
+        /// The card uses <c>Button.Area</c>, documented as "bare of styling, but has hover and selected effects -
+        /// suitable for lists / menus", so hover and selection are the game's own rather than drawn by hand. The
+        /// radio inside it is what <see cref="RadioGroup"/> drives, keeping one captain chosen at a time.
         /// </remarks>
-        private UiComponent captainCard(CaptainInfo captain)
+        private UiComponent captainCard(CaptainInfo captain, RadioGroup group, Action onPicked)
         {
-            var capturedGuid = captain.PeerGuid;
             var name = captain.Name;
-            var isSelected = capturedGuid == m_selectedCaptainGuid;
 
             var hat = new Icon("Assets/Unity/UserInterface/MainMenu/NewGame/Hat_Captain.png");
             hat.Size(44.px());
@@ -417,24 +442,24 @@ namespace CaptainParty.Ui
             var label = new Label(name.AsLoc());
             label.TinyFontSize();
 
+            var radio = new Radio();
+            radio.OnSelected(onPicked);
+
+            group.Add(radio);
+
             var inner = new Column(6);
             inner.AlignItemsCenter();
             inner.Width(Percent.Hundred);
             inner.Add(hat);
             inner.Add(divider);
             inner.Add(label);
+            inner.Add(radio);
 
-            var card = new Button(Button.ToggleGroup, () => m_selectedCaptainGuid = capturedGuid);
+            var card = new Button(Button.Area, onPicked);
             card.Width(104.px());
             card.Padding(8.px());
             card.Add(inner);
             card.Tooltip($"Show what {name} needs.".AsLoc(), false, false, false);
-
-            if (isSelected)
-            {
-                // The toggle-group style handles hover and press; this marks which one is active.
-                card.Border(2.px());
-            }
 
             return card;
         }
