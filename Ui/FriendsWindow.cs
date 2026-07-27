@@ -70,7 +70,11 @@ namespace CaptainParty.Ui
 
                 assetsDb.SetAlternativeAssetLoader(loader);
 
-                return loader.ContainsAsset(ownIcon) ? ownIcon : fallback;
+                // Left registered for future use, but the toolbar icon stays on a stock asset: the custom path
+                // has never once rendered, and a working button matters more than a bespoke mark.
+                loader.ContainsAsset(ownIcon);
+
+                return fallback;
             }
             catch (Exception ex)
             {
@@ -92,8 +96,11 @@ namespace CaptainParty.Ui
             m_uiRoot = uiRoot;
             m_content = new TradeTabContent(service, protosDb, unlockedProtos);
 
-            // Hotkey in the title, matching how the game labels its own windows ("Trade  F3").
-            m_window = new Window($"Trade with Friends  {TOGGLE_KEY}".AsLoc(), false);
+            m_window = new Window("Trade with Friends".AsLoc(), false);
+
+            // The game renders this as a keycap next to the title, the way the Trade window shows F3. Appending
+            // the key to the title string instead just produced plain text in the wrong style.
+            m_window.ShortcutToShow(KeyBindings.FromKey(KbCategory.Tools, ShortcutMode.Game, TOGGLE_KEY));
             m_window.MakeMovableAndEnablePositionSaving();
             // Content goes into Body, not into the window itself. Window.Add appends a sibling of the frame, so
             // everything added that way renders outside and below it - which is what kept happening. The game's
