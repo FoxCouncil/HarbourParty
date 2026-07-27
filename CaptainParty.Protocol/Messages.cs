@@ -38,7 +38,7 @@ namespace CaptainParty.Protocol
         /// Bumped whenever the wire format changes in a way that would make an older peer misread a message.
         /// Checked during the handshake so a mismatch is a clean rejection rather than a mysterious desync.
         /// </summary>
-        public const int PROTOCOL_VERSION = 1;
+        public const int PROTOCOL_VERSION = 2;
 
         public const int DEFAULT_PORT = 27960;
     }
@@ -152,6 +152,8 @@ namespace CaptainParty.Protocol
         /// <summary>Lets the sender match a result back to the shipment it belongs to.</summary>
         public int OfferId;
 
+        public TradeKind Kind;
+
         public string ProductId;
         public int Quantity;
         public string SenderName;
@@ -162,6 +164,7 @@ namespace CaptainParty.Protocol
 
             writer.WriteByte((byte)MessageType.TradeOffer);
             writer.WriteInt32(OfferId);
+            writer.WriteByte((byte)Kind);
             writer.WriteString(ProductId);
             writer.WriteInt32(Quantity);
             writer.WriteString(SenderName);
@@ -174,6 +177,7 @@ namespace CaptainParty.Protocol
             return new TradeOfferMessage
             {
                 OfferId = reader.ReadInt32(),
+                Kind = (TradeKind)reader.ReadByte(),
                 ProductId = reader.ReadString(),
                 Quantity = reader.ReadInt32(),
                 SenderName = reader.ReadString()
@@ -217,10 +221,33 @@ namespace CaptainParty.Protocol
         }
     }
 
+    /// <summary>
+    /// What sort of thing is being moved.
+    /// </summary>
+    /// <remarks>
+    /// Unity and population are not products - they have no prototype and never sit in a storage - so they
+    /// cannot ride the product path. Tagging every line and offer with a kind keeps one message shape while
+    /// letting each side apply the right one.
+    /// </remarks>
+    public enum TradeKind : byte
+    {
+        Product = 0,
+
+        /// <summary>Unity points. A network effect between captains, so it moves instantly.</summary>
+        Unity = 1,
+
+        /// <summary>People, carried by ship like any other cargo.</summary>
+        Population = 2
+    }
+
     /// <summary>One line on a captain's want list.</summary>
     public sealed class RequestLine
     {
+        public TradeKind Kind;
+
+        /// <summary>Prototype id for <see cref="TradeKind.Product"/>; empty otherwise.</summary>
         public string ProductId;
+
         public int Quantity;
     }
 
@@ -247,6 +274,7 @@ namespace CaptainParty.Protocol
 
             foreach (var line in Lines)
             {
+                writer.WriteByte((byte)line.Kind);
                 writer.WriteString(line.ProductId);
                 writer.WriteInt32(line.Quantity);
             }
@@ -267,6 +295,7 @@ namespace CaptainParty.Protocol
             {
                 message.Lines.Add(new RequestLine
                 {
+                    Kind = (TradeKind)reader.ReadByte(),
                     ProductId = reader.ReadString(),
                     Quantity = reader.ReadInt32()
                 });

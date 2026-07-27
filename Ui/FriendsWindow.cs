@@ -27,7 +27,8 @@ namespace CaptainParty.Ui
     public sealed class FriendsWindow
     {
         /// <summary>Places the button after the game's own main-menu entries rather than among them.</summary>
-        private const float TOOLBAR_ORDER = 1337f;
+        /// <summary>Just before the game's Trade button, which sits at 440.</summary>
+        private const float TOOLBAR_ORDER = 430f;
 
         private readonly UiRoot m_uiRoot;
         private readonly Window m_window;
@@ -72,9 +73,9 @@ namespace CaptainParty.Ui
                     TOOLBAR_ORDER,
                     // A registered binding rather than a key polled behind the game's back: it shows up in the
                     // controls settings and the player can rebind it.
-                    _ => KeyBindings.FromKey(KbCategory.Tools, ShortcutMode.Game, KeyCode.F7));
+                    _ => KeyBindings.FromKey(KbCategory.Tools, ShortcutMode.Game, KeyCode.F4));
 
-                Log.Info("CaptainParty: added the Trade with Friends toolbar button (F7).");
+                Log.Info("CaptainParty: added the Trade with Friends toolbar button (F4).");
             }
             catch (Exception ex)
             {
