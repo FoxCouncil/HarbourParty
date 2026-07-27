@@ -1,8 +1,10 @@
 using System.Collections.Generic;
 using Mafi;
 using Mafi.Core.Buildings.Storages;
+using Mafi.Core.Buildings.Cargo;
 using Mafi.Core.Factory.Machines;
 using Mafi.Core.Entities;
+using Mafi.Core;
 using Mafi.Core.Products;
 
 namespace CaptainParty.Sync
@@ -19,10 +21,28 @@ namespace CaptainParty.Sync
     public sealed class WorldGoods
     {
         private readonly IEntitiesManager m_entities;
+        private readonly TradeDockManager m_tradeDock;
 
-        public WorldGoods(IEntitiesManager entities)
+        public WorldGoods(IEntitiesManager entities, TradeDockManager tradeDock)
         {
             m_entities = entities;
+            m_tradeDock = tradeDock;
+        }
+
+        /// <summary>The trading dock, when one has been built.</summary>
+        private TradeDock dock
+        {
+            get
+            {
+                if (m_tradeDock == null)
+                {
+                    return null;
+                }
+
+                var option = m_tradeDock.TradeDock;
+
+                return option.HasValue ? option.Value : null;
+            }
         }
 
         /// <summary>
@@ -32,6 +52,17 @@ namespace CaptainParty.Sync
         public int Withdraw(ProductProto product, int quantity)
         {
             var remaining = quantity;
+
+            // Sent from the dock first, mirroring where arrivals land, so a player can stage goods for a friend
+            // by moving them to the dock exactly as they would for a quick trade.
+            var tradeDock = dock;
+
+            if (tradeDock != null)
+            {
+                var fromDock = tradeDock.RemoveAsMuchAs(new ProductQuantity(product, new Quantity(remaining)));
+
+                remaining -= fromDock.Value;
+            }
 
             foreach (var storage in storagesHolding(product))
             {
@@ -59,6 +90,18 @@ namespace CaptainParty.Sync
         public int Deposit(ProductProto product, int quantity)
         {
             var remaining = quantity;
+
+            // Straight into the trading dock, where quick trades already land. Scattering a gift across whichever
+            // storages happened to hold that product left the player with no single place to look for what just
+            // arrived, and could quietly top up a storage they were deliberately keeping low.
+            var tradeDock = dock;
+
+            if (tradeDock != null)
+            {
+                tradeDock.StoreProduct(new ProductQuantity(product, new Quantity(remaining)));
+
+                return quantity;
+            }
 
             foreach (var storage in storagesHolding(product))
             {
@@ -99,6 +142,12 @@ namespace CaptainParty.Sync
         public int CountAvailable(ProductProto product)
         {
             var total = 0;
+            var tradeDock = dock;
+
+            if (tradeDock != null)
+            {
+                total += tradeDock.GetCargoQuantityOf(product).Value;
+            }
 
             foreach (var storage in storagesHolding(product))
             {

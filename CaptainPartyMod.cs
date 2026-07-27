@@ -4,6 +4,7 @@ using CaptainParty.Ui;
 using Mafi;
 using Mafi.Collections;
 using Mafi.Core;
+using Mafi.Core.Buildings.Cargo;
 using Mafi.Core.Entities;
 using Mafi.Core.Game;
 using Mafi.Core.GameLoop;
@@ -86,7 +87,7 @@ namespace CaptainParty
             {
                 m_partyService = new PartyService(
                     m_resolver.Resolve<ProtosDb>(),
-                    new WorldGoods(m_resolver.Resolve<IEntitiesManager>()),
+                    new WorldGoods(m_resolver.Resolve<IEntitiesManager>(), m_resolver.Resolve<TradeDockManager>()),
                     m_gameLoop,
                     GameVersion.FULL_VERSION,
                     buildModSetFingerprint(m_resolver));
