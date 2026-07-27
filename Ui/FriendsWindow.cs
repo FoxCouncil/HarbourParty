@@ -51,7 +51,9 @@ namespace CaptainParty.Ui
         /// </remarks>
         private static string registerOwnAssets(AssetsDb assetsDb, string modRootPath)
         {
-            const string fallback = "Assets/Unity/UserInterface/Hud/HudMenu.png";
+            // The game's own cargo ship icon: already a tinted toolbar mark, reads correctly at button size, and
+            // is distinct from the Trade icon sitting next to us. A mod-supplied Icon.png overrides it.
+            const string fallback = "Assets/Unity/UserInterface/Toolbar/CargoShip.svg";
 
             if (assetsDb == null || string.IsNullOrEmpty(modRootPath))
             {
