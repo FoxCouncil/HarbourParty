@@ -33,10 +33,10 @@ namespace CaptainParty.Ui
         private readonly Window m_window;
         private readonly TradeTabContent m_content;
 
-        public FriendsWindow(PartyService service, ProtosDb protosDb, UiRoot uiRoot, IGameLoopEvents gameLoop, ToolbarHud toolbar)
+        public FriendsWindow(PartyService service, ProtosDb protosDb, UnlockedProtosDbForUi unlockedProtos, UiRoot uiRoot, IGameLoopEvents gameLoop, ToolbarHud toolbar)
         {
             m_uiRoot = uiRoot;
-            m_content = new TradeTabContent(service, protosDb);
+            m_content = new TradeTabContent(service, protosDb, unlockedProtos);
 
             m_window = new Window("Trade with Friends".AsLoc(), false);
             m_window.MakeMovableAndEnablePositionSaving();

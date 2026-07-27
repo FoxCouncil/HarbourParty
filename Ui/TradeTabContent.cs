@@ -6,6 +6,7 @@ using Mafi.Core.Products;
 using Mafi.Core.Prototypes;
 using Mafi.Localization;
 using Mafi.Collections;
+using Mafi.Unity.InputControl;
 using Mafi.Unity.Ui.Library;
 using Mafi.Unity.UiToolkit.Component;
 using Mafi.Unity.UiToolkit.Library;
@@ -33,6 +34,8 @@ namespace CaptainParty.Ui
 
         private readonly PartyService m_service;
         private readonly ProtosDb m_protosDb;
+        private readonly UnlockedProtosDbForUi m_unlockedProtos;
+        private readonly Column m_captainsList;
 
         private readonly Column m_root;
         private readonly Label m_statusLabel;
@@ -58,17 +61,22 @@ namespace CaptainParty.Ui
         private string m_lastOurRequests = "~unset~";
         private string m_lastPartnerRequests = "~unset~";
         private string m_lastActivity = "~unset~";
+        private string m_lastCaptains = "~unset~";
         private string m_lastPreviewText = "~unset~";
 
         public UiComponent Root => m_root;
 
-        public TradeTabContent(PartyService service, ProtosDb protosDb)
+        public TradeTabContent(PartyService service, ProtosDb protosDb, UnlockedProtosDbForUi unlockedProtos)
         {
             m_service = service;
             m_protosDb = protosDb;
+            m_unlockedProtos = unlockedProtos;
 
             m_root = new Column(10);
             m_root.Padding(10);
+
+            // Panels fill the window rather than shrinking to their content.
+            m_root.Width(Percent.Hundred);
 
             m_statusLabel = new Label("Looking for captains on your network...".AsLoc());
             m_statusLabel.TinyFontSize();
@@ -76,6 +84,7 @@ namespace CaptainParty.Ui
             m_ourRequestsList = new Column(4);
             m_partnerRequestsList = new Column(6);
             m_activityList = new Column(2);
+            m_captainsList = new Column(4);
 
             // The game's own product picker: a searchable popup grid of icons, exactly as the Loans tab uses.
             // Far better than typing a name, and it can only ever produce a product that actually exists.
@@ -103,6 +112,7 @@ namespace CaptainParty.Ui
             m_root.Add(sectionWith("Your friends are asking for".AsLoc(), m_partnerRequestsList));
             m_root.Add(buildComposer());
             m_root.Add(sectionWith("Recent shipments".AsLoc(), m_activityList));
+            m_root.Add(sectionWith("Captains on your network".AsLoc(), m_captainsList));
         }
 
         /// <summary>
@@ -116,6 +126,7 @@ namespace CaptainParty.Ui
         private UiComponent sectionWith(LocStrFormatted title, UiComponent body)
         {
             var panel = new PanelWithHeader(title);
+            panel.Width(Percent.Hundred);
 
             panel.BodyAdd(body);
 
@@ -125,6 +136,7 @@ namespace CaptainParty.Ui
         private UiComponent buildComposer()
         {
             var panel = new PanelWithHeader("Send or request goods".AsLoc());
+            panel.Width(Percent.Hundred);
 
             var column = new Column(6);
 
@@ -191,16 +203,22 @@ namespace CaptainParty.Ui
         }
 
         /// <summary>
-        /// Everything the picker offers. Any product the game knows about can be asked for, since a friend may be
-        /// producing something this captain has never made.
+        /// What the picker offers: only products this captain has actually unlocked.
         /// </summary>
+        /// <remarks>
+        /// Offering the full prototype list meant scrolling past hundreds of things the player has never seen and
+        /// cannot produce. The unlocked set is the same one the game's own product pickers use.
+        /// </remarks>
         private Lyst<ProductProto> allTradeableProducts()
         {
             var products = new Lyst<ProductProto>();
 
             foreach (var product in m_protosDb.All<ProductProto>())
             {
-                products.Add(product);
+                if (m_unlockedProtos == null || m_unlockedProtos.IsUnlocked(product))
+                {
+                    products.Add(product);
+                }
             }
 
             return products;
@@ -284,6 +302,7 @@ namespace CaptainParty.Ui
             refreshOurRequests();
             refreshPartnerRequests();
             refreshActivity();
+            refreshCaptains();
         }
 
         /// <summary>
@@ -406,6 +425,45 @@ namespace CaptainParty.Ui
 
                     m_partnerRequestsList.Add(productRow(product, line.ProductId, wanted, $"you have {have}", action));
                 }
+            }
+        }
+
+        /// <summary>
+        /// Every captain currently connected, as a card each.
+        /// </summary>
+        private void refreshCaptains()
+        {
+            var peers = m_service.Session.DescribePeers();
+            var signature = string.Join("|", peers);
+
+            if (signature == m_lastCaptains)
+            {
+                return;
+            }
+
+            m_lastCaptains = signature;
+
+            m_captainsList.Clear();
+
+            if (peers.Count == 0)
+            {
+                m_captainsList.Add(emptyNote("Nobody else is on your network right now."));
+
+                return;
+            }
+
+            foreach (var peer in peers)
+            {
+                var card = new Row(6);
+                card.AlignItemsCenter();
+                card.Fill();
+
+                var label = new Label(peer.AsLoc());
+                label.FlexGrow(1, Percent.Zero);
+
+                card.Add(label);
+
+                m_captainsList.Add(card);
             }
         }
 

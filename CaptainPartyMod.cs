@@ -10,6 +10,7 @@ using Mafi.Core.GameLoop;
 using Mafi.Core.Input;
 using Mafi.Core.Mods;
 using Mafi.Core.Prototypes;
+using Mafi.Unity.InputControl;
 using Mafi.Unity.Ui.Hud;
 using Mafi.Unity.UiToolkit;
 
@@ -111,7 +112,7 @@ namespace CaptainParty
                     return;
                 }
 
-                m_friendsWindow = new FriendsWindow(m_partyService, resolver.Resolve<ProtosDb>(), uiRoot, gameLoop, tryResolveToolbar(resolver));
+                m_friendsWindow = new FriendsWindow(m_partyService, resolver.Resolve<ProtosDb>(), resolver.Resolve<UnlockedProtosDbForUi>(), uiRoot, gameLoop, tryResolveToolbar(resolver));
             }
             catch (Exception ex)
             {
