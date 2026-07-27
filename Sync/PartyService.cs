@@ -271,6 +271,14 @@ namespace CaptainParty.Sync
             return findProduct(productId);
         }
 
+        /// <summary>
+        /// Resolves a prototype id received from a partner.
+        /// </summary>
+        /// <remarks>
+        /// Ids only, never display names. Names are localised, so matching on them would work between two English
+        /// clients and silently fail between an English and a German one - exactly the kind of bug that only shows
+        /// up in front of real players. An unknown id is a clean refusal instead.
+        /// </remarks>
         private ProductProto findProduct(string productId)
         {
             if (string.IsNullOrEmpty(productId))

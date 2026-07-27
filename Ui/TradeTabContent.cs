@@ -379,42 +379,42 @@ namespace CaptainParty.Ui
             return -1;
         }
 
+        /// <summary>
+        /// A captain as a single clickable profile card.
+        /// </summary>
+        /// <remarks>
+        /// The whole card is the button rather than a card with a button beneath it: two controls for one choice
+        /// reads as clutter, and the card is the thing the eye treats as clickable.
+        /// </remarks>
         private UiComponent captainCard(string name)
         {
             var captured = name;
             var isSelected = name == m_selectedCaptain;
 
-            var card = new Column(4);
-            card.AlignItemsCenter();
-            card.Padding(6.px());
-            card.Width(96.px());
-
             var hat = new Icon("Assets/Unity/UserInterface/MainMenu/NewGame/Hat_Captain.png");
             hat.Size(48.px());
-
-            var divider = new Column(0);
-            divider.Width(Percent.Hundred);
-            divider.Height(1.px());
 
             var label = new Label(name.AsLoc());
             label.TinyFontSize();
 
-            card.Add(hat);
-            card.Add(divider);
-            card.Add(label);
+            var inner = new Column(4);
+            inner.AlignItemsCenter();
+            inner.Add(hat);
+            inner.Add(label);
 
-            var button = new ButtonText((isSelected ? "> " + name : name).AsLoc(), () =>
+            var card = new Button(new ButtonVariant(), () => m_selectedCaptain = captured);
+            card.Width(96.px());
+            card.Padding(6.px());
+            card.Add(inner);
+            card.Tooltip($"Show what {name} needs.".AsLoc(), false, false, false);
+
+            if (isSelected)
             {
-                m_selectedCaptain = captured;
-            });
+                // Marks the active captain until a proper selected style is wired up.
+                card.Border(2.px());
+            }
 
-            var wrapper = new Column(2);
-            wrapper.AlignItemsCenter();
-            wrapper.Add(card);
-            wrapper.Add(button);
-            wrapper.Tooltip($"Show what {name} needs.".AsLoc(), false, false, false);
-
-            return wrapper;
+            return card;
         }
 
         private void refreshActivity()
