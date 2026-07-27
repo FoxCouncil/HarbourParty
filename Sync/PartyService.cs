@@ -203,7 +203,7 @@ namespace CaptainParty.Sync
                 SenderName = m_session.LocalPeerName
             });
 
-            var message = $"Sent {withdrawn} {product.Strings.Name}";
+            var message = $"Sent {withdrawn} {product.Strings.Name.TranslatedString}";
 
             note(message);
 
@@ -228,11 +228,11 @@ namespace CaptainParty.Sync
                         ? "accepted"
                         : accepted > 0 ? "partially accepted, no room for the rest" : "no room";
 
-                    note($"Received {accepted} of {trade.Quantity} {product.Strings.Name} from {trade.SenderName}");
+                    note($"Got {accepted} {product.Strings.Name.TranslatedString}");
                 }
                 else
                 {
-                    note($"{trade.SenderName} sent '{trade.ProductId}', which does not exist here");
+                    note($"Refused unknown product from {trade.SenderName}");
                 }
 
                 // Always answered, including a refusal: the sender has already parted with the goods and needs to
@@ -252,7 +252,7 @@ namespace CaptainParty.Sync
 
             while ((result = m_session.TryTakeTradeResult()) != null)
             {
-                note($"Partner accepted {result.QuantityAccepted} ({result.Message})");
+                note($"Delivered {result.QuantityAccepted}");
             }
         }
 

@@ -44,6 +44,7 @@ namespace CaptainParty.Ui
         private readonly Column m_root;
         private readonly Column m_partnerRequestsList;
         private readonly Column m_activityList;
+        private readonly ScrollColumn m_activityScroller;
         private readonly Label m_resultLabel;
         private MultipleProductsPickerUi m_needsPicker;
 
@@ -80,6 +81,13 @@ namespace CaptainParty.Ui
 
             m_partnerRequestsList = new Column(6);
             m_activityList = new Column(2);
+
+            // Fixed height with its own scroller: the log is a running list, so letting it grow would push the
+            // panels above it around every time a trade happened.
+            m_activityScroller = new ScrollColumn();
+            m_activityScroller.Height(84.px());
+            m_activityScroller.Width(Percent.Hundred);
+            m_activityScroller.Add(m_activityList);
             m_captainsList = new Column(4);
 
             m_resultLabel = new Label("".AsLoc());
@@ -88,7 +96,7 @@ namespace CaptainParty.Ui
             m_root.Add(buildNeedsSection());
             m_root.Add(sectionWith("Requests".AsLoc(), "What other captains on your network are short of. Offer them anything you can spare.".AsLoc(), m_partnerRequestsList));
             m_root.Add(sectionWith("Captains Online".AsLoc(), "Other players running Captain Party on this network. They connect automatically. Select one to see what they need.".AsLoc(), m_captainsList));
-            m_root.Add(sectionWith("Trade Log".AsLoc(), "Goods sent and received in this session.".AsLoc(), m_activityList));
+            m_root.Add(sectionWith("Trade Log".AsLoc(), "Goods sent and received in this session.".AsLoc(), m_activityScroller));
         }
 
         /// <summary>
