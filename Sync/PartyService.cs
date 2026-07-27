@@ -59,11 +59,44 @@ namespace CaptainParty.Sync
 
             m_discovery.GameVersion = gameVersion;
             m_discovery.ModSetFingerprint = modSetFingerprint;
-            m_discovery.LocalPeerName = m_session.LocalPeerName;
+            var captainName = resolveCaptainName();
+
+            m_session.LocalPeerName = captainName;
+            m_discovery.LocalPeerName = captainName;
 
             gameLoop.InputUpdate.AddNonSaveable(this, onInputUpdate);
 
             Start();
+        }
+
+        /// <summary>
+        /// The name other captains see.
+        /// </summary>
+        /// <remarks>
+        /// Steam persona name when Steam is up, since that is the name a player already recognises their friends
+        /// by. Falls back to the machine name so the mod still works for a non-Steam or offline launch rather
+        /// than showing a blank card.
+        /// </remarks>
+        private static string resolveCaptainName()
+        {
+            try
+            {
+                if (Steamworks.SteamClient.IsValid && Steamworks.SteamClient.IsLoggedOn)
+                {
+                    var name = Steamworks.SteamClient.Name;
+
+                    if (!string.IsNullOrWhiteSpace(name))
+                    {
+                        return name;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Info($"CaptainParty: could not read the Steam name ({ex.GetType().Name}); using the machine name.");
+            }
+
+            return Environment.MachineName;
         }
 
         public void Start()

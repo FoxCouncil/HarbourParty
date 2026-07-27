@@ -133,6 +133,10 @@
       <HintPath>$(CoiManaged)\UnityEngine.UI.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="Facepunch.Steamworks.Win64">
+      <HintPath>$(CoiManaged)\Facepunch.Steamworks.Win64.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <Reference Include="Unity.VectorGraphics">
       <HintPath>$(CoiManaged)\Unity.VectorGraphics.dll</HintPath>
       <Private>false</Private>
