@@ -78,14 +78,14 @@ namespace CaptainParty.Ui
             m_protosDb = protosDb;
             m_unlockedProtos = unlockedProtos;
 
-            m_root = new Column(10);
-            m_root.Padding(10);
+            m_root = new Column(4);
+            m_root.Padding(4);
 
             // Panels fill the window rather than shrinking to their content.
             m_root.Width(Percent.Hundred);
 
-            m_partnerRequestsList = new Column(6);
-            m_activityList = new Column(2);
+            m_partnerRequestsList = new Column(2);
+            m_activityList = new Column(1);
 
             // Fixed height with its own scroller: the log is a running list, so letting it grow would push the
             // panels above it around every time a trade happened.
@@ -93,7 +93,7 @@ namespace CaptainParty.Ui
             m_activityScroller.Height(84.px());
             m_activityScroller.Width(Percent.Hundred);
             m_activityScroller.Add(m_activityList);
-            m_captainsList = new Column(4);
+            m_captainsList = new Column(2);
 
             m_resultLabel = new Label("".AsLoc());
             m_resultLabel.TinyFontSize();
@@ -245,7 +245,12 @@ namespace CaptainParty.Ui
         private void refreshPartnerRequests()
         {
             var partners = m_service.PartnerRequests;
-            var signature = describePartnerSignature(partners) + "/" + m_selectedCaptainGuid;
+            // Whole seconds of remaining cooldown are part of the fingerprint, so the Send button redraws once
+            // per second while restocking and then stops. Without this the countdown froze at whatever it showed
+            // when the row was built.
+            var restocking = (int)m_service.RestockRemaining().TotalSeconds;
+
+            var signature = describePartnerSignature(partners) + "/" + m_selectedCaptainGuid + "/" + restocking;
 
             if (signature == m_lastPartnerRequests)
             {
