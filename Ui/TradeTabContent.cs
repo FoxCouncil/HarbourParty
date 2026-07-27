@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using CaptainParty.Protocol;
 using CaptainParty.Sync;
 using Mafi;
 using Mafi.Core.Products;
@@ -60,8 +61,8 @@ namespace CaptainParty.Ui
         private string m_lastActivity = "~unset~";
         private string m_lastCaptains = "~unset~";
 
-        /// <summary>Whose requests are on show. Null only when nobody is connected.</summary>
-        private string m_selectedCaptain;
+        /// <summary>Guid of the captain whose requests are on show. Null only when nobody is connected.</summary>
+        private string m_selectedCaptainGuid;
 
         public UiComponent Root => m_root;
 
@@ -222,7 +223,7 @@ namespace CaptainParty.Ui
         private void refreshPartnerRequests()
         {
             var partners = m_service.PartnerRequests;
-            var signature = describePartnerSignature(partners) + "/" + m_selectedCaptain;
+            var signature = describePartnerSignature(partners) + "/" + m_selectedCaptainGuid;
 
             if (signature == m_lastPartnerRequests)
             {
@@ -242,8 +243,9 @@ namespace CaptainParty.Ui
 
             foreach (var partner in partners)
             {
-                // One captain at a time, chosen in the Captains Online strip.
-                if (m_selectedCaptain != null && partner.CaptainName != m_selectedCaptain)
+                // One captain at a time, chosen in the Captains Online strip. Matched on guid so two friends
+                // sharing a Steam name stay separate.
+                if (m_selectedCaptainGuid != null && partner.PeerGuid != m_selectedCaptainGuid)
                 {
                     continue;
                 }
@@ -334,8 +336,15 @@ namespace CaptainParty.Ui
         /// </remarks>
         private void refreshCaptains()
         {
-            var peers = m_service.Session.Peers;
-            var signature = string.Join("|", peers) + "/" + m_selectedCaptain;
+            var captains = m_service.Session.Captains;
+            var parts = new List<string>();
+
+            foreach (var captain in captains)
+            {
+                parts.Add(captain.PeerGuid + ":" + captain.Name);
+            }
+
+            var signature = string.Join("|", parts) + "/" + m_selectedCaptainGuid;
 
             if (signature == m_lastCaptains)
             {
@@ -346,35 +355,35 @@ namespace CaptainParty.Ui
 
             m_captainsList.Clear();
 
-            if (peers.Count == 0)
+            if (captains.Count == 0)
             {
-                m_selectedCaptain = null;
+                m_selectedCaptainGuid = null;
                 m_captainsList.Add(emptyNote("Nobody else is on your network right now."));
 
                 return;
             }
 
             // Auto-select, and re-select if whoever was chosen has gone.
-            if (m_selectedCaptain == null || indexOf(peers, m_selectedCaptain) < 0)
+            if (m_selectedCaptainGuid == null || indexOfGuid(captains, m_selectedCaptainGuid) < 0)
             {
-                m_selectedCaptain = peers[0];
+                m_selectedCaptainGuid = captains[0].PeerGuid;
             }
 
             var row = new Row(8);
 
-            foreach (var name in peers)
+            foreach (var captain in captains)
             {
-                row.Add(captainCard(name));
+                row.Add(captainCard(captain));
             }
 
             m_captainsList.Add(row);
         }
 
-        private static int indexOf(IReadOnlyList<string> names, string wanted)
+        private static int indexOfGuid(IReadOnlyList<CaptainInfo> captains, string wanted)
         {
-            for (var i = 0; i < names.Count; ++i)
+            for (var i = 0; i < captains.Count; ++i)
             {
-                if (names[i] == wanted)
+                if (captains[i].PeerGuid == wanted)
                 {
                     return i;
                 }
@@ -390,10 +399,11 @@ namespace CaptainParty.Ui
         /// The whole card is the button rather than a card with a button beneath it: two controls for one choice
         /// reads as clutter, and the card is the thing the eye treats as clickable.
         /// </remarks>
-        private UiComponent captainCard(string name)
+        private UiComponent captainCard(CaptainInfo captain)
         {
-            var captured = name;
-            var isSelected = name == m_selectedCaptain;
+            var capturedGuid = captain.PeerGuid;
+            var name = captain.Name;
+            var isSelected = capturedGuid == m_selectedCaptainGuid;
 
             var hat = new Icon("Assets/Unity/UserInterface/MainMenu/NewGame/Hat_Captain.png");
             hat.Size(48.px());
@@ -406,7 +416,7 @@ namespace CaptainParty.Ui
             inner.Add(hat);
             inner.Add(label);
 
-            var card = new Button(new ButtonVariant(), () => m_selectedCaptain = captured);
+            var card = new Button(new ButtonVariant(), () => m_selectedCaptainGuid = capturedGuid);
             card.Width(96.px());
             card.Padding(6.px());
             card.Add(inner);
@@ -458,7 +468,7 @@ namespace CaptainParty.Ui
 
             return label;
         }
-        private string describePartnerSignature(IReadOnlyList<Protocol.RequestsMessage> partners)
+        private string describePartnerSignature(IReadOnlyList<PartnerRequests> partners)
         {
             var parts = new List<string>();
 
@@ -466,12 +476,12 @@ namespace CaptainParty.Ui
             {
                 foreach (var line in partner.Lines)
                 {
-                    parts.Add($"{partner.CaptainName}:{line.ProductId}={line.Quantity}");
+                    parts.Add($"{partner.PeerGuid}:{line.ProductId}={line.Quantity}");
                 }
 
                 if (partner.Lines.Count == 0)
                 {
-                    parts.Add($"{partner.CaptainName}:empty");
+                    parts.Add($"{partner.PeerGuid}:empty");
                 }
             }
 

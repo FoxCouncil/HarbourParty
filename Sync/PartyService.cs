@@ -285,7 +285,7 @@ namespace CaptainParty.Sync
 
         public IReadOnlyDictionary<string, int> OurRequests => m_ourRequests;
 
-        public IReadOnlyList<RequestsMessage> PartnerRequests => m_session.GetPartnerRequests();
+        public IReadOnlyList<PartnerRequests> PartnerRequests => m_session.GetPartnerRequests();
 
         private void publishRequests()
         {

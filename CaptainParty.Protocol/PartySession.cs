@@ -32,6 +32,27 @@ namespace CaptainParty.Protocol
         public PeerLink From;
     }
 
+    /// <summary>
+    /// A connected captain.
+    /// </summary>
+    /// <remarks>
+    /// Identity is the guid; the name is only a label. Two friends can share a Steam persona name, and keying
+    /// anything off the name would make them the same captain.
+    /// </remarks>
+    public sealed class CaptainInfo
+    {
+        public string PeerGuid;
+        public string Name;
+    }
+
+    /// <summary>What a specific captain is asking for.</summary>
+    public sealed class PartnerRequests
+    {
+        public string PeerGuid;
+        public string CaptainName;
+        public List<RequestLine> Lines = new List<RequestLine>();
+    }
+
     /// <summary>A partner's answer to something we sent them.</summary>
     public sealed class InboundTradeResult
     {
@@ -110,24 +131,28 @@ namespace CaptainParty.Protocol
             }
         }
 
-        /// <summary>Just the captains' names, for showing to a player.</summary>
-        public IReadOnlyList<string> Peers
+        /// <summary>Connected captains, identified by guid and labelled by name.</summary>
+        public IReadOnlyList<CaptainInfo> Captains
         {
             get
             {
                 lock (m_lock)
                 {
-                    var names = new List<string>();
+                    var captains = new List<CaptainInfo>();
 
                     foreach (var peer in m_peers)
                     {
-                        if (peer.PeerId >= 0 && peer.PeerName != null)
+                        if (peer.PeerId >= 0 && peer.PeerGuid != null)
                         {
-                            names.Add(peer.PeerName);
+                            captains.Add(new CaptainInfo
+                            {
+                                PeerGuid = peer.PeerGuid,
+                                Name = peer.PeerName ?? "Unknown captain"
+                            });
                         }
                     }
 
-                    return names;
+                    return captains;
                 }
             }
         }
@@ -581,11 +606,23 @@ namespace CaptainParty.Protocol
             broadcast(requests.Serialize());
         }
 
-        public IReadOnlyList<RequestsMessage> GetPartnerRequests()
+        public IReadOnlyList<PartnerRequests> GetPartnerRequests()
         {
             lock (m_lock)
             {
-                return new List<RequestsMessage>(m_partnerRequests.Values);
+                var all = new List<PartnerRequests>();
+
+                foreach (var entry in m_partnerRequests)
+                {
+                    all.Add(new PartnerRequests
+                    {
+                        PeerGuid = entry.Key,
+                        CaptainName = entry.Value.CaptainName,
+                        Lines = entry.Value.Lines
+                    });
+                }
+
+                return all;
             }
         }
 
