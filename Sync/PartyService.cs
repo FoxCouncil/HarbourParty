@@ -9,29 +9,6 @@ using Mafi.Core.Prototypes;
 
 namespace CaptainParty.Sync
 {
-    /// <summary>Goods that have left this world but not yet reached the other.</summary>
-    public sealed class Shipment
-    {
-        public ProductProto Product;
-        public int Quantity;
-        public string ToCaptain;
-        public DateTime SentUtc;
-        public DateTime ArrivesUtc;
-
-        public TimeSpan Remaining => ArrivesUtc - DateTime.UtcNow;
-
-        /// <summary>How far along the voyage is, 0 to 1, for a progress bar.</summary>
-        public float Progress
-        {
-            get
-            {
-                var total = (ArrivesUtc - SentUtc).TotalSeconds;
-
-                return total <= 0 ? 1f : (float)Math.Min(1.0, Math.Max(0.0, 1.0 - Remaining.TotalSeconds / total));
-            }
-        }
-    }
-
     /// <summary>One line of the trade ledger.</summary>
     public sealed class TradeLogEntry
     {
@@ -60,30 +37,18 @@ namespace CaptainParty.Sync
         private const int MAX_LOG_ENTRIES = 30;
 
         /// <summary>
-        /// How long goods spend at sea.
+        /// How long after a shipment before anything else can be sent.
         /// </summary>
         /// <remarks>
-        /// Trading between worlds sidesteps the logistics that make production interesting, so a shipment costs
-        /// time rather than being instant. Scaled by amount: a five-unit favour arrives quickly, a warehouse
-        /// takes a voyage. Unlike a cooldown this never blocks the next send, so helping a friend twice in a
-        /// row is fine - the cost is that the goods are gone from your side while they are in transit.
+        /// Delivery itself is instant - the trading dock already works that way for quick trades, so there is no
+        /// reason to invent a voyage. The limit is restocking: the dock needs time to load the next shipment.
+        /// Flat rather than scaled by amount, because the wait is about the dock being busy, not about how heavy
+        /// the crate was.
         /// </remarks>
-        private static readonly TimeSpan BASE_TRANSIT = TimeSpan.FromSeconds(20);
+        private static readonly TimeSpan RESTOCK_TIME = TimeSpan.FromSeconds(30);
 
-        private static readonly TimeSpan TRANSIT_PER_UNIT = TimeSpan.FromMilliseconds(30);
-
-        /// <summary>
-        /// Ceiling on a voyage, however large the load.
-        /// </summary>
-        /// <remarks>
-        /// Kept short on purpose. This is help between friends, not a freight contract - somebody who is stuck
-        /// wants the crate now, and a long wait would make asking feel like an imposition. Two minutes is enough
-        /// for a big shipment to cost something without the favour arriving too late to matter.
-        /// </remarks>
-        private static readonly TimeSpan MAX_TRANSIT = TimeSpan.FromMinutes(2);
-
-        /// <summary>Shipments that have left but not yet arrived.</summary>
-        private readonly List<Shipment> m_inTransit = new List<Shipment>();
+        /// <summary>When the dock is free to load again.</summary>
+        private DateTime m_readyToSendUtc = DateTime.MinValue;
 
         private readonly PartySession m_session = new PartySession();
         private readonly LanDiscovery m_discovery = new LanDiscovery();
@@ -192,7 +157,6 @@ namespace CaptainParty.Sync
         {
             m_session.Poll();
 
-            deliverArrivedShipments();
             drainInboundTrades();
             drainTradeResults();
 
@@ -252,6 +216,15 @@ namespace CaptainParty.Sync
                 return "No captain to trade with.";
             }
 
+            var restocking = RestockRemaining();
+
+            if (restocking > TimeSpan.Zero)
+            {
+                // Checked before withdrawing: taking goods out of storage and then refusing would quietly
+                // destroy them.
+                return $"Dock is restocking, {Math.Max((int)restocking.TotalSeconds, 1)}s left.";
+            }
+
             var withdrawn = Goods.Withdraw(product, quantity);
 
             if (withdrawn <= 0)
@@ -259,61 +232,30 @@ namespace CaptainParty.Sync
                 return $"No {product.Strings.Name} available to send.";
             }
 
-            var transit = BASE_TRANSIT + TimeSpan.FromTicks(TRANSIT_PER_UNIT.Ticks * Math.Max(withdrawn, 0));
-
-            if (transit > MAX_TRANSIT)
+            m_session.SendTradeOffer(new TradeOfferMessage
             {
-                transit = MAX_TRANSIT;
-            }
-
-            var now = DateTime.UtcNow;
-
-            // Goods leave storage immediately but the offer is held until the voyage is over, so the receiver
-            // gets them exactly when they arrive rather than needing its own timer.
-            m_inTransit.Add(new Shipment
-            {
-                Product = product,
+                OfferId = m_nextOfferId++,
+                Kind = TradeKind.Product,
+                ProductId = product.Id.Value,
                 Quantity = withdrawn,
-                ToCaptain = describePartners(),
-                SentUtc = now,
-                ArrivesUtc = now + transit
+                SenderName = m_session.LocalPeerName
             });
 
-            var message = $"Shipped {withdrawn} {product.Strings.Name.TranslatedString}";
+            m_readyToSendUtc = DateTime.UtcNow + RESTOCK_TIME;
+
+            var message = $"Sent {withdrawn} {product.Strings.Name.TranslatedString}";
 
             note(product, -withdrawn, describePartners());
 
             return message;
         }
 
-        /// <summary>Shipments still at sea, soonest first.</summary>
-        public IReadOnlyList<Shipment> InTransit => m_inTransit;
-
-        /// <summary>Transmits any shipment whose voyage has finished.</summary>
-        private void deliverArrivedShipments()
+        /// <summary>How long until the dock can load again, or zero when ready.</summary>
+        public TimeSpan RestockRemaining()
         {
-            var now = DateTime.UtcNow;
+            var left = m_readyToSendUtc - DateTime.UtcNow;
 
-            for (var i = m_inTransit.Count - 1; i >= 0; --i)
-            {
-                var shipment = m_inTransit[i];
-
-                if (shipment.ArrivesUtc > now)
-                {
-                    continue;
-                }
-
-                m_inTransit.RemoveAt(i);
-
-                m_session.SendTradeOffer(new TradeOfferMessage
-                {
-                    OfferId = m_nextOfferId++,
-                    Kind = TradeKind.Product,
-                    ProductId = shipment.Product.Id.Value,
-                    Quantity = shipment.Quantity,
-                    SenderName = m_session.LocalPeerName
-                });
-            }
+            return left > TimeSpan.Zero ? left : TimeSpan.Zero;
         }
 
         private void drainInboundTrades()
