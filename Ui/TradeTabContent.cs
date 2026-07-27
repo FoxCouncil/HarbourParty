@@ -475,7 +475,14 @@ namespace CaptainParty.Ui
         private void refreshActivity()
         {
             var activity = m_service.RecentActivity;
-            var signature = string.Join("|", activity);
+            var parts = new List<string>();
+
+            foreach (var entry in activity)
+            {
+                parts.Add($"{entry.Product?.Id.Value}:{entry.Delta}:{entry.Other}");
+            }
+
+            var signature = string.Join("|", parts);
 
             if (signature == m_lastActivity)
             {
@@ -495,11 +502,45 @@ namespace CaptainParty.Ui
 
             foreach (var entry in activity)
             {
-                var label = new Label(entry.AsLoc());
-                label.TinyFontSize();
-
-                m_activityList.Add(label);
+                m_activityList.Add(ledgerRow(entry));
             }
+        }
+
+        /// <summary>
+        /// One ledger line: icon, signed amount, and who it moved between.
+        /// </summary>
+        /// <remarks>
+        /// Coloured like an account statement - green in, red out - so direction reads at a glance without
+        /// parsing the words.
+        /// </remarks>
+        private UiComponent ledgerRow(TradeLogEntry entry)
+        {
+            var row = new Row(6);
+            row.AlignItemsCenter();
+            row.Fill();
+
+            if (entry.Product != null)
+            {
+                var icon = new Icon(entry.Product, false, true);
+                icon.Size(18.px());
+
+                row.Add(icon);
+            }
+
+            var incoming = entry.Delta > 0;
+            var text = entry.Product == null
+                ? $"refused from {entry.Other}"
+                : $"{(incoming ? "+" : "")}{entry.Delta} {(incoming ? "from" : "to")} {entry.Other}";
+
+            var label = new Label(text.AsLoc());
+            label.TinyFontSize();
+            label.Color(entry.Product == null
+                ? ColorRgba.Gray
+                : incoming ? ColorRgba.Green : ColorRgba.Red);
+
+            row.Add(label);
+
+            return row;
         }
 
         private UiComponent emptyNote(string text)

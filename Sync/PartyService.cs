@@ -9,6 +9,17 @@ using Mafi.Core.Prototypes;
 
 namespace CaptainParty.Sync
 {
+    /// <summary>One line of the trade ledger.</summary>
+    public sealed class TradeLogEntry
+    {
+        public ProductProto Product;
+
+        /// <summary>Negative when goods left here, positive when they arrived.</summary>
+        public int Delta;
+
+        public string Other;
+    }
+
     /// <summary>
     /// Finds other captains on the network and moves goods between them.
     /// </summary>
@@ -22,10 +33,13 @@ namespace CaptainParty.Sync
         /// <summary>Frames between network polls. Trading is not latency-critical, so this is deliberately lazy.</summary>
         private const int FRAMES_PER_POLL = 12;
 
+        /// <summary>How many ledger lines to keep. The log panel is a fixed height, so older lines just scroll.</summary>
+        private const int MAX_LOG_ENTRIES = 30;
+
         private readonly PartySession m_session = new PartySession();
         private readonly LanDiscovery m_discovery = new LanDiscovery();
         private readonly ProtosDb m_protosDb;
-        private readonly List<string> m_log = new List<string>();
+        private readonly List<TradeLogEntry> m_log = new List<TradeLogEntry>();
 
         private int m_frameCounter;
         private int m_nextOfferId = 1;
@@ -39,7 +53,7 @@ namespace CaptainParty.Sync
         public string ModSetFingerprint { get; }
 
         /// <summary>Most recent trade activity, newest first, for showing in the trade tab.</summary>
-        public IReadOnlyList<string> RecentActivity => m_log;
+        public IReadOnlyList<TradeLogEntry> RecentActivity => m_log;
 
         /// <summary>What this captain is asking partners for, keyed by product id.</summary>
         private readonly Dictionary<string, int> m_ourRequests = new Dictionary<string, int>();
@@ -205,7 +219,7 @@ namespace CaptainParty.Sync
 
             var message = $"Sent {withdrawn} {product.Strings.Name.TranslatedString}";
 
-            note(message);
+            note(product, -withdrawn, describePartners());
 
             return message;
         }
@@ -228,11 +242,11 @@ namespace CaptainParty.Sync
                         ? "accepted"
                         : accepted > 0 ? "partially accepted, no room for the rest" : "no room";
 
-                    note($"Got {accepted} {product.Strings.Name.TranslatedString}");
+                    note(product, accepted, trade.SenderName);
                 }
                 else
                 {
-                    note($"Refused unknown product from {trade.SenderName}");
+                    note(null, 0, trade.SenderName);
                 }
 
                 // Always answered, including a refusal: the sender has already parted with the goods and needs to
@@ -252,7 +266,7 @@ namespace CaptainParty.Sync
 
             while ((result = m_session.TryTakeTradeResult()) != null)
             {
-                note($"Delivered {result.QuantityAccepted}");
+
             }
         }
 
@@ -330,16 +344,36 @@ namespace CaptainParty.Sync
             return null;
         }
 
-        private void note(string message)
+        /// <summary>
+        /// Records a movement of goods.
+        /// </summary>
+        /// <remarks>
+        /// Signed like a ledger: negative leaving, positive arriving. Keeping the sign rather than two separate
+        /// lists means the view can colour and format entries without re-deriving direction.
+        /// </remarks>
+        private void note(ProductProto product, int delta, string other)
         {
-            m_log.Insert(0, message);
+            m_log.Insert(0, new TradeLogEntry
+            {
+                Product = product,
+                Delta = delta,
+                Other = other
+            });
 
-            if (m_log.Count > 8)
+            if (m_log.Count > MAX_LOG_ENTRIES)
             {
                 m_log.RemoveAt(m_log.Count - 1);
             }
 
-            Log.Info($"CaptainParty: {message}");
+            Log.Info($"CaptainParty: {delta:+#;-#;0} {product?.Id.Value ?? "unknown"} with {other}");
+        }
+
+        /// <summary>Who a broadcast shipment went to, for the log line.</summary>
+        private string describePartners()
+        {
+            var captains = m_session.Captains;
+
+            return captains.Count == 1 ? captains[0].Name : $"{captains.Count} captains";
         }
 
         public void Shutdown()
