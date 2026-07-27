@@ -3,6 +3,8 @@ using CaptainParty.Sync;
 using Mafi;
 using Mafi.Core;
 using Mafi.Core.GameLoop;
+using Mafi.Base;
+using Mafi.Core.Buildings.Cargo;
 using Mafi.Core.Prototypes;
 using Mafi.Localization;
 using Mafi.Unity.InputControl;
@@ -34,8 +36,15 @@ namespace CaptainParty.Ui
         private readonly Window m_window;
         private readonly TradeTabContent m_content;
 
+        private readonly UnlockedProtosDbForUi m_unlockedProtos;
+        private readonly ProtosDb m_protosDb;
+        private FriendsToolbarController m_controller;
+
         public FriendsWindow(PartyService service, ProtosDb protosDb, UnlockedProtosDbForUi unlockedProtos, UiRoot uiRoot, IGameLoopEvents gameLoop, ToolbarHud toolbar)
         {
+            m_unlockedProtos = unlockedProtos;
+            m_protosDb = protosDb;
+
             m_uiRoot = uiRoot;
             m_content = new TradeTabContent(service, protosDb, unlockedProtos);
 
@@ -66,9 +75,11 @@ namespace CaptainParty.Ui
 
             try
             {
+                m_controller = new FriendsToolbarController(Open, Close, isTradeDockUnlocked);
+
                 toolbar.AddMainMenuButton(
                     "Trade with Friends".AsLoc(),
-                    new FriendsToolbarController(Open, Close),
+                    m_controller,
                     "Assets/Unity/UserInterface/Hud/HudMenu.png",
                     TOOLBAR_ORDER,
                     // A registered binding rather than a key polled behind the game's back: it shows up in the
@@ -85,10 +96,37 @@ namespace CaptainParty.Ui
 
         private void onRenderUpdate(GameTime time)
         {
+            // The toolbar asks once and then listens, so the change has to be pushed when the research lands.
+            m_controller?.RefreshVisibility();
+
             if (m_window.IsOpen)
             {
                 m_content.Refresh();
             }
+        }
+
+        /// <summary>
+        /// Whether trading with friends is available yet.
+        /// </summary>
+        /// <remarks>
+        /// Gated on the Trade dock research rather than on having built one: the feature is about the same
+        /// capability the dock represents, and a player who has researched it but not yet built should still see
+        /// that the option exists.
+        /// </remarks>
+        private bool isTradeDockUnlocked()
+        {
+            if (m_unlockedProtos == null)
+            {
+                return true;
+            }
+
+            if (!m_protosDb.TryGetProto<TradeDockProto>(Ids.Buildings.TradeDock, out var proto))
+            {
+                // No dock prototype at all (heavily modded game): do not hide the feature over it.
+                return true;
+            }
+
+            return m_unlockedProtos.IsUnlocked(proto);
         }
 
         public void Open()
@@ -115,24 +153,45 @@ namespace CaptainParty.Ui
         {
             private readonly Action m_open;
             private readonly Action m_close;
+            private readonly Func<bool> m_isVisible;
 
-            public FriendsToolbarController(Action open, Action close)
+            private bool m_lastVisible;
+
+            public FriendsToolbarController(Action open, Action close, Func<bool> isVisible)
             {
                 m_open = open;
                 m_close = close;
+                m_isVisible = isVisible;
+                m_lastVisible = isVisible();
+            }
+
+            /// <summary>Fires the toolbar's event when availability changes, so the button appears on research.</summary>
+            public void RefreshVisibility()
+            {
+                var visible = m_isVisible();
+
+                if (visible == m_lastVisible)
+                {
+                    return;
+                }
+
+                m_lastVisible = visible;
+
+                m_visibilityChanged?.Invoke(this);
             }
 
             public ControllerConfig Config => ControllerConfig.Window;
 
-            /// <summary>Always offered: trading with friends does not depend on anything being unlocked.</summary>
-            public bool IsVisible => true;
+            public bool IsVisible => m_isVisible();
 
             public bool DeactivateShortcutsIfNotVisible => false;
 
+            private Action<IToolbarItemController> m_visibilityChanged;
+
             public event Action<IToolbarItemController> VisibilityChanged
             {
-                add { }
-                remove { }
+                add { m_visibilityChanged += value; }
+                remove { m_visibilityChanged -= value; }
             }
 
             public void Activate()
