@@ -9,6 +9,29 @@ using Mafi.Core.Prototypes;
 
 namespace CaptainParty.Sync
 {
+    /// <summary>Goods that have left this world but not yet reached the other.</summary>
+    public sealed class Shipment
+    {
+        public ProductProto Product;
+        public int Quantity;
+        public string ToCaptain;
+        public DateTime SentUtc;
+        public DateTime ArrivesUtc;
+
+        public TimeSpan Remaining => ArrivesUtc - DateTime.UtcNow;
+
+        /// <summary>How far along the voyage is, 0 to 1, for a progress bar.</summary>
+        public float Progress
+        {
+            get
+            {
+                var total = (ArrivesUtc - SentUtc).TotalSeconds;
+
+                return total <= 0 ? 1f : (float)Math.Min(1.0, Math.Max(0.0, 1.0 - Remaining.TotalSeconds / total));
+            }
+        }
+    }
+
     /// <summary>One line of the trade ledger.</summary>
     public sealed class TradeLogEntry
     {
@@ -37,23 +60,23 @@ namespace CaptainParty.Sync
         private const int MAX_LOG_ENTRIES = 30;
 
         /// <summary>
-        /// Cooldown after a shipment before the same captain can be sent to again.
+        /// How long goods spend at sea.
         /// </summary>
         /// <remarks>
-        /// Trading between worlds bypasses the logistics that make production interesting, so it is deliberately
-        /// slow. Scaled by amount rather than flat: a five-unit favour should not cost the same wait as emptying
-        /// a warehouse, or the cheapest play becomes hoarding everything into one huge dump per cooldown.
+        /// Trading between worlds sidesteps the logistics that make production interesting, so a shipment costs
+        /// time rather than being instant. Scaled by amount: a five-unit favour arrives quickly, a warehouse
+        /// takes a voyage. Unlike a cooldown this never blocks the next send, so helping a friend twice in a
+        /// row is fine - the cost is that the goods are gone from your side while they are in transit.
         /// </remarks>
-        private static readonly TimeSpan BASE_COOLDOWN = TimeSpan.FromMinutes(1);
+        private static readonly TimeSpan BASE_TRANSIT = TimeSpan.FromSeconds(20);
 
-        /// <summary>Extra wait per unit shipped, so a big shipment costs proportionally more.</summary>
-        private static readonly TimeSpan COOLDOWN_PER_UNIT = TimeSpan.FromMilliseconds(24);
+        private static readonly TimeSpan TRANSIT_PER_UNIT = TimeSpan.FromMilliseconds(30);
 
-        /// <summary>Ceiling so an accidental huge shipment cannot lock trading out for an evening.</summary>
-        private static readonly TimeSpan MAX_COOLDOWN = TimeSpan.FromMinutes(10);
+        /// <summary>Ceiling so a huge shipment does not vanish for an entire evening.</summary>
+        private static readonly TimeSpan MAX_TRANSIT = TimeSpan.FromMinutes(5);
 
-        /// <summary>When each captain can next be shipped to, keyed by their guid.</summary>
-        private readonly Dictionary<string, DateTime> m_cooldownUntil = new Dictionary<string, DateTime>();
+        /// <summary>Shipments that have left but not yet arrived.</summary>
+        private readonly List<Shipment> m_inTransit = new List<Shipment>();
 
         private readonly PartySession m_session = new PartySession();
         private readonly LanDiscovery m_discovery = new LanDiscovery();
@@ -162,6 +185,7 @@ namespace CaptainParty.Sync
         {
             m_session.Poll();
 
+            deliverArrivedShipments();
             drainInboundTrades();
             drainTradeResults();
 
@@ -221,13 +245,6 @@ namespace CaptainParty.Sync
                 return "No captain to trade with.";
             }
 
-            var blockedFor = CooldownRemaining();
-
-            if (blockedFor > TimeSpan.Zero)
-            {
-                return $"Shipping again in {describe(blockedFor)}.";
-            }
-
             var withdrawn = Goods.Withdraw(product, quantity);
 
             if (withdrawn <= 0)
@@ -235,64 +252,61 @@ namespace CaptainParty.Sync
                 return $"No {product.Strings.Name} available to send.";
             }
 
-            m_session.SendTradeOffer(new TradeOfferMessage
+            var transit = BASE_TRANSIT + TimeSpan.FromTicks(TRANSIT_PER_UNIT.Ticks * Math.Max(withdrawn, 0));
+
+            if (transit > MAX_TRANSIT)
             {
-                OfferId = m_nextOfferId++,
-                ProductId = product.Id.Value,
+                transit = MAX_TRANSIT;
+            }
+
+            var now = DateTime.UtcNow;
+
+            // Goods leave storage immediately but the offer is held until the voyage is over, so the receiver
+            // gets them exactly when they arrive rather than needing its own timer.
+            m_inTransit.Add(new Shipment
+            {
+                Product = product,
                 Quantity = withdrawn,
-                SenderName = m_session.LocalPeerName
+                ToCaptain = describePartners(),
+                SentUtc = now,
+                ArrivesUtc = now + transit
             });
 
-            startCooldown(withdrawn);
-
-            var message = $"Sent {withdrawn} {product.Strings.Name.TranslatedString}";
+            var message = $"Shipped {withdrawn} {product.Strings.Name.TranslatedString}";
 
             note(product, -withdrawn, describePartners());
 
             return message;
         }
 
-        /// <summary>How long until anything can be shipped again, or zero when ready.</summary>
-        public TimeSpan CooldownRemaining()
+        /// <summary>Shipments still at sea, soonest first.</summary>
+        public IReadOnlyList<Shipment> InTransit => m_inTransit;
+
+        /// <summary>Transmits any shipment whose voyage has finished.</summary>
+        private void deliverArrivedShipments()
         {
-            var longest = TimeSpan.Zero;
             var now = DateTime.UtcNow;
 
-            foreach (var entry in m_cooldownUntil)
+            for (var i = m_inTransit.Count - 1; i >= 0; --i)
             {
-                var left = entry.Value - now;
+                var shipment = m_inTransit[i];
 
-                if (left > longest)
+                if (shipment.ArrivesUtc > now)
                 {
-                    longest = left;
+                    continue;
                 }
+
+                m_inTransit.RemoveAt(i);
+
+                m_session.SendTradeOffer(new TradeOfferMessage
+                {
+                    OfferId = m_nextOfferId++,
+                    Kind = TradeKind.Product,
+                    ProductId = shipment.Product.Id.Value,
+                    Quantity = shipment.Quantity,
+                    SenderName = m_session.LocalPeerName
+                });
             }
-
-            return longest;
-        }
-
-        private void startCooldown(int amount)
-        {
-            var wait = BASE_COOLDOWN + TimeSpan.FromTicks(COOLDOWN_PER_UNIT.Ticks * Math.Max(amount, 0));
-
-            if (wait > MAX_COOLDOWN)
-            {
-                wait = MAX_COOLDOWN;
-            }
-
-            var until = DateTime.UtcNow + wait;
-
-            foreach (var captain in m_session.Captains)
-            {
-                m_cooldownUntil[captain.PeerGuid] = until;
-            }
-        }
-
-        private static string describe(TimeSpan span)
-        {
-            return span.TotalMinutes >= 1
-                ? $"{(int)span.TotalMinutes}m {span.Seconds}s"
-                : $"{Math.Max(span.Seconds, 1)}s";
         }
 
         private void drainInboundTrades()

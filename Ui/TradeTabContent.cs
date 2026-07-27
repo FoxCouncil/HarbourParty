@@ -45,6 +45,7 @@ namespace CaptainParty.Ui
         private readonly ProtosDb m_protosDb;
         private readonly UnlockedProtosDbForUi m_unlockedProtos;
         private readonly Column m_captainsList;
+        private readonly Column m_transitList;
 
         private readonly Column m_root;
         private readonly Column m_partnerRequestsList;
@@ -94,12 +95,14 @@ namespace CaptainParty.Ui
             m_activityScroller.Width(Percent.Hundred);
             m_activityScroller.Add(m_activityList);
             m_captainsList = new Column(4);
+            m_transitList = new Column(4);
 
             m_resultLabel = new Label("".AsLoc());
             m_resultLabel.TinyFontSize();
 
             m_root.Add(buildNeedsSection());
             m_root.Add(sectionWith("Requests".AsLoc(), "What other captains on your network are short of. Offer them anything you can spare.".AsLoc(), m_partnerRequestsList));
+            m_root.Add(sectionWith("In transit".AsLoc(), "Goods already at sea. They leave your storage when sent and arrive when the voyage ends.".AsLoc(), m_transitList));
             m_root.Add(sectionWith("Captains Online".AsLoc(), "Other players running Captain Party on this network. They connect automatically. Select one to see what they need.".AsLoc(), m_captainsList));
             m_root.Add(sectionWith("Trade Log".AsLoc(), "Goods sent and received in this session.".AsLoc(), m_activityScroller));
         }
@@ -240,6 +243,7 @@ namespace CaptainParty.Ui
         {
             refreshPartnerRequests();
             refreshActivity();
+            refreshTransit();
             refreshCaptains();
         }
         private void refreshPartnerRequests()
@@ -310,9 +314,7 @@ namespace CaptainParty.Ui
                         ? "Unknown product.".AsLoc()
                         : $"Send {captured.Strings.Name.TranslatedString} to this captain.".AsLoc();
 
-                    var cooling = m_service.CooldownRemaining();
-
-                    var send = new ButtonText(Button.Primary, (cooling > TimeSpan.Zero ? "Wait" : "Send").AsLoc(), () =>
+                    var send = new ButtonText(Button.Primary, "Send".AsLoc(), () =>
                     {
                         if (captured == null)
                         {
@@ -496,6 +498,94 @@ namespace CaptainParty.Ui
                 () => card.BorderColor(isSelected ? SELECTED_BORDER : IDLE_BORDER));
 
             return card;
+        }
+
+        /// <summary>
+        /// Shipments still at sea, with a bar that fills as the voyage completes.
+        /// </summary>
+        /// <remarks>
+        /// Rebuilt every refresh rather than on a signature: the whole point is a value that moves continuously,
+        /// so there is nothing stable to compare against.
+        /// </remarks>
+        private void refreshTransit()
+        {
+            var shipments = m_service.InTransit;
+
+            m_transitList.Clear();
+
+            if (shipments.Count == 0)
+            {
+                m_transitList.Add(emptyNote("Nothing at sea."));
+
+                return;
+            }
+
+            foreach (var shipment in shipments)
+            {
+                m_transitList.Add(transitRow(shipment));
+            }
+        }
+
+        private UiComponent transitRow(Shipment shipment)
+        {
+            var row = new Row(6);
+            row.AlignItemsCenter();
+            row.Fill();
+
+            if (shipment.Product != null)
+            {
+                var icon = new Icon(shipment.Product, false, true);
+                icon.Size(18.px());
+
+                row.Add(icon);
+            }
+
+            var amount = new Display();
+            amount.MinDigits(3);
+            amount.SetValue(shipment.Quantity.ToString().AsLoc());
+
+            row.Add(amount);
+
+            var to = new Label($"to {shipment.ToCaptain}".AsLoc());
+            to.TinyFontSize();
+            to.Width(120.px());
+
+            row.Add(to);
+
+            // A track with a fill sized to progress: the clearest way to show "how far along" without an
+            // animation system.
+            var track = new Panel(true);
+            track.Height(8.px());
+            track.FlexGrow(1, Percent.Zero);
+
+            var fill = new Panel(true);
+            fill.Height(8.px());
+            fill.Width(Percent.FromFloat(shipment.Progress));
+            fill.Color(ColorRgba.Gold);
+
+            track.Add(fill);
+            row.Add(track);
+
+            var left = shipment.Remaining;
+            var remaining = new Label(describeSpan(left).AsLoc());
+            remaining.TinyFontSize();
+            remaining.Width(46.px());
+
+            row.Add(remaining);
+
+            return row;
+        }
+
+        private static string describeSpan(TimeSpan span)
+        {
+            if (span <= TimeSpan.Zero)
+            {
+                return "arriving";
+            }
+
+            return span.TotalMinutes >= 1
+                ? $"{(int)span.TotalMinutes}m {span.Seconds:00}s"
+                : $"{span.Seconds}s";
         }
 
         private void refreshActivity()
