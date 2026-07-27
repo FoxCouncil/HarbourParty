@@ -59,6 +59,23 @@ namespace CaptainParty.TestPeer
                 return 1;
             }
 
+            if (options.Wants.Count > 0)
+            {
+                // Published before anyone connects: PartySession re-sends the stored list to each new partner,
+                // so a friend joining later still sees what this peer needs.
+                var requests = new RequestsMessage { CaptainName = options.Name };
+
+                foreach (var want in options.Wants)
+                {
+                    // Zero means "any amount" - needs do not carry quantities.
+                    requests.Lines.Add(new RequestLine { ProductId = want, Quantity = 0 });
+                }
+
+                session.PublishRequests(requests);
+
+                Console.WriteLine($"Advertising needs: {string.Join(", ", options.Wants)}");
+            }
+
             discovery.AdvertisedPort = session.BoundPort;
             discovery.Start();
             discovery.SetAdvertising(true);
@@ -237,7 +254,8 @@ namespace CaptainParty.TestPeer
             Console.WriteLine("  --name <name>              Peer name shown to the other side.");
             Console.WriteLine("  --game-version <v>         Reported game version; must match the host's.");
             Console.WriteLine("  --mod-set <fingerprint>    Reported mod set; must match the host's.");
-            Console.WriteLine("  --echo                     Send received commands straight back (single-game test).");
+            Console.WriteLine("  --wants <a,b>              Advertise these product ids as needs.");
+            Console.WriteLine("  --echo                     Send received goods straight back (single-game test).");
             Console.WriteLine("  --chatter <n>              Send a synthetic command every n turns (0 = never).");
             Console.WriteLine();
             Console.WriteLine($"Default port is {ProtocolConstants.DEFAULT_PORT}.");
@@ -253,6 +271,9 @@ namespace CaptainParty.TestPeer
         public string GameVersion = string.Empty;
         public string ModSetFingerprint = string.Empty;
         public int ChatterEveryTurns;
+
+        /// <summary>Product ids this peer advertises as needs, so the other side has something to fulfil.</summary>
+        public List<string> Wants = new List<string>();
         public bool Echo;
 
         public static TestPeerOptions Parse(string[] args)
@@ -327,6 +348,23 @@ namespace CaptainParty.TestPeer
                         }
 
                         options.ModSetFingerprint = args[++i];
+                    }
+                    break;
+
+                    case "--wants":
+                    {
+                        if (i + 1 >= args.Length)
+                        {
+                            return null;
+                        }
+
+                        foreach (var want in args[++i].Split(','))
+                        {
+                            if (!string.IsNullOrWhiteSpace(want))
+                            {
+                                options.Wants.Add(want.Trim());
+                            }
+                        }
                     }
                     break;
 

@@ -38,7 +38,6 @@ namespace CaptainParty.Ui
         private readonly Column m_captainsList;
 
         private readonly Column m_root;
-        private readonly Label m_statusLabel;
         private readonly Column m_ourRequestsList;
         private readonly Column m_partnerRequestsList;
         private readonly Column m_activityList;
@@ -78,9 +77,6 @@ namespace CaptainParty.Ui
             // Panels fill the window rather than shrinking to their content.
             m_root.Width(Percent.Hundred);
 
-            m_statusLabel = new Label("Looking for captains on your network...".AsLoc());
-            m_statusLabel.TinyFontSize();
-
             m_ourRequestsList = new Column(4);
             m_partnerRequestsList = new Column(6);
             m_activityList = new Column(2);
@@ -107,10 +103,8 @@ namespace CaptainParty.Ui
             m_previewLabel = new Label("".AsLoc());
             m_previewLabel.TinyFontSize();
 
-            m_root.Add(m_statusLabel);
-            m_root.Add(sectionWith("You are asking for".AsLoc(), m_ourRequestsList));
-            m_root.Add(sectionWith("Your friends are asking for".AsLoc(), m_partnerRequestsList));
-            m_root.Add(buildComposer());
+            m_root.Add(buildNeedsSection());
+            m_root.Add(sectionWith("Requests".AsLoc(), m_partnerRequestsList));
             m_root.Add(sectionWith("Recent shipments".AsLoc(), m_activityList));
             m_root.Add(sectionWith("Captains on your network".AsLoc(), m_captainsList));
         }
@@ -133,25 +127,29 @@ namespace CaptainParty.Ui
             return panel;
         }
 
-        private UiComponent buildComposer()
+        /// <summary>
+        /// The needs list, with the product picker built into it.
+        /// </summary>
+        /// <remarks>
+        /// The picker lives inside the list it feeds, so adding a need is one action in one place. There is no
+        /// amount field: a friend sends what they can spare, which makes a requested number decoration.
+        /// </remarks>
+        private UiComponent buildNeedsSection()
         {
-            var panel = new PanelWithHeader("Send or request goods".AsLoc());
+            var panel = new PanelWithHeader("Needs".AsLoc());
             panel.Width(Percent.Hundred);
 
             var column = new Column(6);
+            column.Width(Percent.Hundred);
 
-            var entryRow = new Row(6);
-            entryRow.AlignItemsCenter();
-            entryRow.Add(m_productPicker);
-            entryRow.Add(m_quantityField);
+            column.Add(m_ourRequestsList);
 
-            var buttonRow = new Row(6);
-            buttonRow.Add(new ButtonText("Add request".AsLoc(), onRequestClicked));
-            buttonRow.Add(new ButtonText("Send goods".AsLoc(), onSendClicked));
+            var addRow = new Row(6);
+            addRow.AlignItemsCenter();
+            addRow.Add(m_productPicker);
+            addRow.Add(new ButtonText("Add need".AsLoc(), onAddNeedClicked));
 
-            column.Add(entryRow);
-            column.Add(m_previewLabel);
-            column.Add(buttonRow);
+            column.Add(addRow);
             column.Add(m_resultLabel);
 
             panel.BodyAdd(column);
@@ -159,13 +157,6 @@ namespace CaptainParty.Ui
             return panel;
         }
 
-        /// <summary>
-        /// One product line: icon, amount, name, and an optional note on the right.
-        /// </summary>
-        /// <remarks>
-        /// Deliberately the same shape the game uses for products everywhere else, so a friend's request reads
-        /// like any other list of goods rather than a line of debug text.
-        /// </remarks>
         private UiComponent productRow(ProductProto product, string productId, int quantity, string note, UiComponent action)
         {
             var row = new Row(6);
@@ -179,7 +170,7 @@ namespace CaptainParty.Ui
 
             var name = product?.Strings.Name.TranslatedString ?? productId;
 
-            var nameLabel = new Label($"{quantity}  {name}".AsLoc());
+            var nameLabel = new Label((quantity > 0 ? $"{quantity}  {name}" : name).AsLoc());
             nameLabel.FlexGrow(1, Percent.Zero);
 
             row.Add(nameLabel);
@@ -272,32 +263,24 @@ namespace CaptainParty.Ui
             return true;
         }
 
-        private void onRequestClicked()
+        private void onAddNeedClicked()
         {
-            if (!readInputs(out var product, out var quantity))
+            var product = m_selectedProduct.ValueOrNull;
+
+            if (product == null)
             {
+                m_resultLabel.Value("Pick a product first.".AsLoc());
+
                 return;
             }
 
-            m_service.SetRequest(product, quantity);
+            m_service.AddNeed(product);
 
-            m_resultLabel.Value($"Asking friends for {quantity} {product.Strings.Name}.".AsLoc());
-        }
-
-        private void onSendClicked()
-        {
-            if (!readInputs(out var product, out var quantity))
-            {
-                return;
-            }
-
-            m_resultLabel.Value(m_service.SendGoods(product, quantity).AsLoc());
+            m_resultLabel.Value($"Added {product.Strings.Name.TranslatedString} to your needs.".AsLoc());
         }
 
         public void Refresh()
         {
-            m_statusLabel.Value(m_service.Session.StatusMessage.AsLoc());
-
             refreshPreview();
             refreshOurRequests();
             refreshPartnerRequests();
@@ -356,15 +339,9 @@ namespace CaptainParty.Ui
                 var product = m_service.FindProduct(entry.Key);
                 var productId = entry.Key;
 
-                var remove = new ButtonText("Remove".AsLoc(), () =>
-                {
-                    if (product != null)
-                    {
-                        m_service.SetRequest(product, 0);
-                    }
-                });
+                var remove = new ButtonText("Remove".AsLoc(), () => m_service.RemoveNeed(productId));
 
-                m_ourRequestsList.Add(productRow(product, productId, entry.Value, null, remove));
+                m_ourRequestsList.Add(productRow(product, productId, 0, null, remove));
             }
         }
 
@@ -407,23 +384,55 @@ namespace CaptainParty.Ui
                     // Showing what we hold makes the list actionable: the player can see at a glance whether
                     // they can actually help.
                     var have = product != null ? m_service.Goods.CountAvailable(product) : 0;
-                    var wanted = line.Quantity;
+                    // An amount box per row, defaulted to what we can actually spare, so the common case is
+                    // one click. The Send button reports what it can do rather than silently failing.
+                    var stepper = new IntStepper("".AsLoc());
+                    stepper.MinValue(0);
+                    stepper.MaxValue(Math.Min(have, MAX_PER_SHIPMENT));
+                    stepper.Value(Math.Min(have, MAX_PER_SHIPMENT));
 
-                    // Sends the smaller of what they asked for and what we actually have, so the button is
-                    // always safe to press and never promises goods that are not there.
-                    var sendable = Math.Min(wanted, have);
+                    var captured = product;
+                    var availableNow = have;
 
-                    UiComponent action = null;
-
-                    if (product != null && sendable > 0)
+                    var send = new ButtonText("Send".AsLoc(), () =>
                     {
-                        action = new ButtonText($"Send {sendable}".AsLoc(), () =>
+                        var amount = stepper.CurrentValue;
+
+                        if (captured == null || amount <= 0)
                         {
-                            m_resultLabel.Value(m_service.SendGoods(product, sendable).AsLoc());
-                        });
+                            m_resultLabel.Value("Choose an amount to send.".AsLoc());
+
+                            return;
+                        }
+
+                        if (amount > availableNow)
+                        {
+                            m_resultLabel.Value($"You only have {availableNow}.".AsLoc());
+
+                            return;
+                        }
+
+                        m_resultLabel.Value(m_service.SendGoods(captured, amount).AsLoc());
+                    });
+
+                    var action = new Row(4);
+                    action.AlignItemsCenter();
+
+                    if (have > 0)
+                    {
+                        action.Add(stepper);
+                        action.Add(send);
+                    }
+                    else
+                    {
+                        // Nothing to offer: say so rather than showing a control that cannot work.
+                        var none = new Label("none in storage".AsLoc());
+                        none.TinyFontSize();
+
+                        action.Add(none);
                     }
 
-                    m_partnerRequestsList.Add(productRow(product, line.ProductId, wanted, $"you have {have}", action));
+                    m_partnerRequestsList.Add(productRow(product, line.ProductId, 0, $"you have {have}", action));
                 }
             }
         }

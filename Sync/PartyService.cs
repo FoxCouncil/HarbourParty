@@ -191,10 +191,6 @@ namespace CaptainParty.Sync
                 {
                     accepted = Goods.Deposit(product, trade.Quantity);
 
-                    // Fulfilling a request reduces what we are still asking for, so a partner sending the rest
-                    // later is not told we still want the full amount.
-                    reduceRequest(trade.ProductId, accepted);
-
                     message = accepted == trade.Quantity
                         ? "accepted"
                         : accepted > 0 ? "partially accepted, no room for the rest" : "no room";
@@ -227,50 +223,36 @@ namespace CaptainParty.Sync
             }
         }
 
-        /// <summary>Adds or replaces a line on our want list and tells every partner.</summary>
-        public void SetRequest(ProductProto product, int quantity)
+        /// <summary>
+        /// Adds a product to our needs list.
+        /// </summary>
+        /// <remarks>
+        /// Needs carry no quantity: a friend sends whatever they can spare, so an exact number would only be a
+        /// figure nobody is held to. Zero on the wire means "any amount".
+        /// </remarks>
+        public void AddNeed(ProductProto product)
         {
             if (product == null)
             {
                 return;
             }
 
-            if (quantity <= 0)
-            {
-                m_ourRequests.Remove(product.Id.Value);
-            }
-            else
-            {
-                m_ourRequests[product.Id.Value] = quantity;
-            }
+            m_ourRequests[product.Id.Value] = 0;
 
             publishRequests();
+        }
+
+        public void RemoveNeed(string productId)
+        {
+            if (m_ourRequests.Remove(productId))
+            {
+                publishRequests();
+            }
         }
 
         public IReadOnlyDictionary<string, int> OurRequests => m_ourRequests;
 
         public IReadOnlyList<RequestsMessage> PartnerRequests => m_session.GetPartnerRequests();
-
-        private void reduceRequest(string productId, int fulfilled)
-        {
-            if (fulfilled <= 0 || !m_ourRequests.TryGetValue(productId, out var wanted))
-            {
-                return;
-            }
-
-            var left = wanted - fulfilled;
-
-            if (left > 0)
-            {
-                m_ourRequests[productId] = left;
-            }
-            else
-            {
-                m_ourRequests.Remove(productId);
-            }
-
-            publishRequests();
-        }
 
         private void publishRequests()
         {
