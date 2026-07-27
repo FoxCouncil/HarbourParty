@@ -36,6 +36,11 @@ namespace CaptainParty.Ui
         /// <summary>Starting amount in an offer box, matching the loan UI this row is modelled on.</summary>
         private const int DEFAULT_OFFER = 100;
 
+        /// <summary>Captain card border states: idle, hovered, and the one currently chosen.</summary>
+        private static readonly ColorRgba IDLE_BORDER = ColorRgba.DarkGray;
+        private static readonly ColorRgba HOVER_BORDER = ColorRgba.LightGray;
+        private static readonly ColorRgba SELECTED_BORDER = ColorRgba.Gold;
+
         private readonly PartyService m_service;
         private readonly ProtosDb m_protosDb;
         private readonly UnlockedProtosDbForUi m_unlockedProtos;
@@ -463,11 +468,21 @@ namespace CaptainParty.Ui
             inner.Add(label);
             inner.Add(radio);
 
+            var isSelected = captain.PeerGuid == m_selectedCaptainGuid;
+
             var card = new Button(Button.Area, onPicked);
             card.Width(104.px());
             card.Padding(8.px());
             card.Add(inner);
             card.Tooltip($"Show what {name} needs.".AsLoc(), false, false, false);
+
+            // Three explicit states. Button.Area carries hover and selected effects of its own, but they are
+            // subtle on a large card, so the border makes the current choice unmissable.
+            card.Border(2.px(), isSelected ? SELECTED_BORDER : IDLE_BORDER, null);
+
+            card.OnMouseEnterLeave(
+                () => card.BorderColor(isSelected ? SELECTED_BORDER : HOVER_BORDER),
+                () => card.BorderColor(isSelected ? SELECTED_BORDER : IDLE_BORDER));
 
             return card;
         }
