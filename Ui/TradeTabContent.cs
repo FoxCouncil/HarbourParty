@@ -528,15 +528,28 @@ namespace CaptainParty.Ui
             }
 
             var incoming = entry.Delta > 0;
-            var text = entry.Product == null
-                ? $"refused from {entry.Other}"
-                : $"{(incoming ? "+" : "")}{entry.Delta} {(incoming ? "from" : "to")} {entry.Other}";
 
-            var label = new Label(text.AsLoc());
+            if (entry.Product == null)
+            {
+                var refused = new Label($"refused from {entry.Other}".AsLoc());
+                refused.TinyFontSize();
+                refused.Color(ColorRgba.Gray);
+
+                row.Add(refused);
+
+                return row;
+            }
+
+            // Only the figure is coloured. Colouring the whole line made the log shout; the number is the part
+            // that carries the direction.
+            var amount = new Label($"{(incoming ? "+" : "")}{entry.Delta}".AsLoc());
+            amount.TinyFontSize();
+            amount.Color(incoming ? ColorRgba.Green : ColorRgba.Red);
+
+            row.Add(amount);
+
+            var label = new Label($"{(incoming ? "from" : "to")} {entry.Other}".AsLoc());
             label.TinyFontSize();
-            label.Color(entry.Product == null
-                ? ColorRgba.Gray
-                : incoming ? ColorRgba.Green : ColorRgba.Red);
 
             row.Add(label);
 
