@@ -130,7 +130,7 @@ namespace CaptainParty.Ui
                 product => m_service.AddNeed(product),
                 product => m_service.RemoveNeed(product.Id.Value),
                 "".AsLoc(),
-                new ButtonVariant(),
+                Button.General,
                 true,
                 false,
                 true);
@@ -288,7 +288,7 @@ namespace CaptainParty.Ui
                         ? "Unknown product.".AsLoc()
                         : $"Send {captured.Strings.Name.TranslatedString} to this captain.".AsLoc();
 
-                    var send = new ButtonText("Send".AsLoc(), () =>
+                    var send = new ButtonText(Button.Primary, "Send".AsLoc(), () =>
                     {
                         if (captured == null)
                         {
@@ -396,8 +396,9 @@ namespace CaptainParty.Ui
         /// A captain as a single clickable profile card.
         /// </summary>
         /// <remarks>
-        /// The whole card is the button rather than a card with a button beneath it: two controls for one choice
-        /// reads as clutter, and the card is the thing the eye treats as clickable.
+        /// Uses the toggle-group button style, which is what the game uses for a set of mutually exclusive
+        /// choices - so the selected captain is styled as selected by the game itself rather than by a border
+        /// hand-drawn here.
         /// </remarks>
         private UiComponent captainCard(CaptainInfo captain)
         {
@@ -406,25 +407,32 @@ namespace CaptainParty.Ui
             var isSelected = capturedGuid == m_selectedCaptainGuid;
 
             var hat = new Icon("Assets/Unity/UserInterface/MainMenu/NewGame/Hat_Captain.png");
-            hat.Size(48.px());
+            hat.Size(44.px());
+
+            // A one-pixel full-width rule between portrait and name.
+            var divider = new Panel(true);
+            divider.Width(Percent.Hundred);
+            divider.Height(1.px());
 
             var label = new Label(name.AsLoc());
             label.TinyFontSize();
 
-            var inner = new Column(4);
+            var inner = new Column(6);
             inner.AlignItemsCenter();
+            inner.Width(Percent.Hundred);
             inner.Add(hat);
+            inner.Add(divider);
             inner.Add(label);
 
-            var card = new Button(new ButtonVariant(), () => m_selectedCaptainGuid = capturedGuid);
-            card.Width(96.px());
-            card.Padding(6.px());
+            var card = new Button(Button.ToggleGroup, () => m_selectedCaptainGuid = capturedGuid);
+            card.Width(104.px());
+            card.Padding(8.px());
             card.Add(inner);
             card.Tooltip($"Show what {name} needs.".AsLoc(), false, false, false);
 
             if (isSelected)
             {
-                // Marks the active captain until a proper selected style is wired up.
+                // The toggle-group style handles hover and press; this marks which one is active.
                 card.Border(2.px());
             }
 
@@ -468,6 +476,14 @@ namespace CaptainParty.Ui
 
             return label;
         }
+        /// <summary>
+        /// A fingerprint of everything the request rows display.
+        /// </summary>
+        /// <remarks>
+        /// Includes how much of each product we currently hold. Without that the rows only redrew when a partner
+        /// changed their list, so the stock readout sat at whatever it was when the row was built and never moved
+        /// while the base kept producing.
+        /// </remarks>
         private string describePartnerSignature(IReadOnlyList<PartnerRequests> partners)
         {
             var parts = new List<string>();
@@ -476,7 +492,10 @@ namespace CaptainParty.Ui
             {
                 foreach (var line in partner.Lines)
                 {
-                    parts.Add($"{partner.PeerGuid}:{line.ProductId}={line.Quantity}");
+                    var product = m_service.FindProduct(line.ProductId);
+                    var have = product != null ? m_service.Goods.CountAvailable(product) : 0;
+
+                    parts.Add($"{partner.PeerGuid}:{line.ProductId}={line.Quantity}@{have}");
                 }
 
                 if (partner.Lines.Count == 0)
