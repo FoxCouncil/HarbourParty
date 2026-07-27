@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Mafi;
 using Mafi.Core.Buildings.Storages;
+using Mafi.Core.Factory.Machines;
 using Mafi.Core.Entities;
 using Mafi.Core.Products;
 
@@ -107,11 +108,19 @@ namespace CaptainParty.Sync
             return total;
         }
 
+        /// <summary>
+        /// Storages currently holding the given product.
+        /// </summary>
+        /// <remarks>
+        /// Matched on the prototype id rather than by reference. Reference equality looked correct but reported
+        /// zero of a product the player plainly had, so identity is compared the way the rest of the mod compares
+        /// products - by id.
+        /// </remarks>
         private IEnumerable<Storage> storagesHolding(ProductProto product)
         {
             foreach (var storage in m_entities.GetAllEntitiesOfType<Storage>())
             {
-                if (storage.StoredProduct.HasValue && storage.StoredProduct.Value == product)
+                if (storage.StoredProduct.HasValue && storage.StoredProduct.Value.Id == product.Id)
                 {
                     yield return storage;
                 }

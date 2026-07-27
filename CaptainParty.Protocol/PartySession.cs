@@ -110,6 +110,28 @@ namespace CaptainParty.Protocol
             }
         }
 
+        /// <summary>Just the captains' names, for showing to a player.</summary>
+        public IReadOnlyList<string> Peers
+        {
+            get
+            {
+                lock (m_lock)
+                {
+                    var names = new List<string>();
+
+                    foreach (var peer in m_peers)
+                    {
+                        if (peer.PeerId >= 0 && peer.PeerName != null)
+                        {
+                            names.Add(peer.PeerName);
+                        }
+                    }
+
+                    return names;
+                }
+            }
+        }
+
         public IReadOnlyList<string> DescribePeers()
         {
             lock (m_lock)

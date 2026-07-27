@@ -60,6 +60,9 @@ namespace CaptainParty.Ui
         private string m_lastActivity = "~unset~";
         private string m_lastCaptains = "~unset~";
 
+        /// <summary>Whose requests are on show. Null only when nobody is connected.</summary>
+        private string m_selectedCaptain;
+
         public UiComponent Root => m_root;
 
         public TradeTabContent(PartyService service, ProtosDb protosDb, UnlockedProtosDbForUi unlockedProtos)
@@ -83,8 +86,8 @@ namespace CaptainParty.Ui
 
             m_root.Add(buildNeedsSection());
             m_root.Add(sectionWith("Requests".AsLoc(), "What other captains on your network are short of. Offer them anything you can spare.".AsLoc(), m_partnerRequestsList));
-            m_root.Add(sectionWith("Recent shipments".AsLoc(), "Goods sent and received in this session.".AsLoc(), m_activityList));
-            m_root.Add(sectionWith("Captains on your network".AsLoc(), "Other players running Captain Party on this network. They connect automatically.".AsLoc(), m_captainsList));
+            m_root.Add(sectionWith("Captains Online".AsLoc(), "Other players running Captain Party on this network. They connect automatically. Select one to see what they need.".AsLoc(), m_captainsList));
+            m_root.Add(sectionWith("Trade Log".AsLoc(), "Goods sent and received in this session.".AsLoc(), m_activityList));
         }
 
         /// <summary>
@@ -125,11 +128,11 @@ namespace CaptainParty.Ui
                 currentNeeds,
                 product => m_service.AddNeed(product),
                 product => m_service.RemoveNeed(product.Id.Value),
-                "Add what you need from your friends.".AsLoc(),
+                "".AsLoc(),
                 new ButtonVariant(),
+                true,
                 false,
-                false,
-                false);
+                true);
 
             panel.BodyAdd(m_needsPicker);
 
@@ -157,7 +160,11 @@ namespace CaptainParty.Ui
 
             if (product != null)
             {
-                row.Add(new Icon(product, false, true));
+                // Without an explicit size the icon collapses to nothing and the row reads as bare text.
+                var icon = new Icon(product, false, true);
+                icon.Size(24.px());
+
+                row.Add(icon);
             }
 
             var name = product?.Strings.Name.TranslatedString ?? productId;
@@ -215,7 +222,7 @@ namespace CaptainParty.Ui
         private void refreshPartnerRequests()
         {
             var partners = m_service.PartnerRequests;
-            var signature = describePartnerSignature(partners);
+            var signature = describePartnerSignature(partners) + "/" + m_selectedCaptain;
 
             if (signature == m_lastPartnerRequests)
             {
@@ -235,6 +242,12 @@ namespace CaptainParty.Ui
 
             foreach (var partner in partners)
             {
+                // One captain at a time, chosen in the Captains Online strip.
+                if (m_selectedCaptain != null && partner.CaptainName != m_selectedCaptain)
+                {
+                    continue;
+                }
+
                 m_partnerRequestsList.Add(new Title(partner.CaptainName.AsLoc()));
 
                 if (partner.Lines.Count == 0)
@@ -308,12 +321,17 @@ namespace CaptainParty.Ui
         }
 
         /// <summary>
-        /// Every captain currently connected, as a card each.
+        /// One profile card per connected captain, acting as a radio group.
         /// </summary>
+        /// <remarks>
+        /// Selecting a captain filters the Requests section to just them, so with several friends online the list
+        /// stays about one person at a time. The first captain is selected automatically, including when they
+        /// arrive later, so the panel is never showing nothing while somebody is available.
+        /// </remarks>
         private void refreshCaptains()
         {
-            var peers = m_service.Session.DescribePeers();
-            var signature = string.Join("|", peers);
+            var peers = m_service.Session.Peers;
+            var signature = string.Join("|", peers) + "/" + m_selectedCaptain;
 
             if (signature == m_lastCaptains)
             {
@@ -326,24 +344,77 @@ namespace CaptainParty.Ui
 
             if (peers.Count == 0)
             {
+                m_selectedCaptain = null;
                 m_captainsList.Add(emptyNote("Nobody else is on your network right now."));
 
                 return;
             }
 
-            foreach (var peer in peers)
+            // Auto-select, and re-select if whoever was chosen has gone.
+            if (m_selectedCaptain == null || indexOf(peers, m_selectedCaptain) < 0)
             {
-                var card = new Row(6);
-                card.AlignItemsCenter();
-                card.Fill();
-
-                var label = new Label(peer.AsLoc());
-                label.FlexGrow(1, Percent.Zero);
-
-                card.Add(label);
-
-                m_captainsList.Add(card);
+                m_selectedCaptain = peers[0];
             }
+
+            var row = new Row(8);
+
+            foreach (var name in peers)
+            {
+                row.Add(captainCard(name));
+            }
+
+            m_captainsList.Add(row);
+        }
+
+        private static int indexOf(IReadOnlyList<string> names, string wanted)
+        {
+            for (var i = 0; i < names.Count; ++i)
+            {
+                if (names[i] == wanted)
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+
+        private UiComponent captainCard(string name)
+        {
+            var captured = name;
+            var isSelected = name == m_selectedCaptain;
+
+            var card = new Column(4);
+            card.AlignItemsCenter();
+            card.Padding(6.px());
+            card.Width(96.px());
+
+            var hat = new Icon("Assets/Unity/UserInterface/MainMenu/NewGame/Hat_Captain.png");
+            hat.Size(48.px());
+
+            var divider = new Column(0);
+            divider.Width(Percent.Hundred);
+            divider.Height(1.px());
+
+            var label = new Label(name.AsLoc());
+            label.TinyFontSize();
+
+            card.Add(hat);
+            card.Add(divider);
+            card.Add(label);
+
+            var button = new ButtonText((isSelected ? "> " + name : name).AsLoc(), () =>
+            {
+                m_selectedCaptain = captured;
+            });
+
+            var wrapper = new Column(2);
+            wrapper.AlignItemsCenter();
+            wrapper.Add(card);
+            wrapper.Add(button);
+            wrapper.Tooltip($"Show what {name} needs.".AsLoc(), false, false, false);
+
+            return wrapper;
         }
 
         private void refreshActivity()
