@@ -154,7 +154,7 @@ namespace CaptainParty.Ui
         /// Deliberately the same shape the game uses for products everywhere else, so a friend's request reads
         /// like any other list of goods rather than a line of debug text.
         /// </remarks>
-        private UiComponent productRow(ProductProto product, string productId, int quantity, string note)
+        private UiComponent productRow(ProductProto product, string productId, int quantity, string note, UiComponent action)
         {
             var row = new Row(6);
             row.AlignItemsCenter();
@@ -180,6 +180,11 @@ namespace CaptainParty.Ui
                 noteLabel.TinyFontSize();
 
                 row.Add(noteLabel);
+            }
+
+            if (action != null)
+            {
+                row.Add(action);
             }
 
             return row;
@@ -330,8 +335,17 @@ namespace CaptainParty.Ui
             foreach (var entry in requests)
             {
                 var product = m_service.FindProduct(entry.Key);
+                var productId = entry.Key;
 
-                m_ourRequestsList.Add(productRow(product, entry.Key, entry.Value, null));
+                var remove = new ButtonText("Remove".AsLoc(), () =>
+                {
+                    if (product != null)
+                    {
+                        m_service.SetRequest(product, 0);
+                    }
+                });
+
+                m_ourRequestsList.Add(productRow(product, productId, entry.Value, null, remove));
             }
         }
 
@@ -374,8 +388,23 @@ namespace CaptainParty.Ui
                     // Showing what we hold makes the list actionable: the player can see at a glance whether
                     // they can actually help.
                     var have = product != null ? m_service.Goods.CountAvailable(product) : 0;
+                    var wanted = line.Quantity;
 
-                    m_partnerRequestsList.Add(productRow(product, line.ProductId, line.Quantity, $"you have {have}"));
+                    // Sends the smaller of what they asked for and what we actually have, so the button is
+                    // always safe to press and never promises goods that are not there.
+                    var sendable = Math.Min(wanted, have);
+
+                    UiComponent action = null;
+
+                    if (product != null && sendable > 0)
+                    {
+                        action = new ButtonText($"Send {sendable}".AsLoc(), () =>
+                        {
+                            m_resultLabel.Value(m_service.SendGoods(product, sendable).AsLoc());
+                        });
+                    }
+
+                    m_partnerRequestsList.Add(productRow(product, line.ProductId, wanted, $"you have {have}", action));
                 }
             }
         }
