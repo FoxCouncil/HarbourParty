@@ -72,8 +72,15 @@ namespace CaptainParty.Sync
 
         private static readonly TimeSpan TRANSIT_PER_UNIT = TimeSpan.FromMilliseconds(30);
 
-        /// <summary>Ceiling so a huge shipment does not vanish for an entire evening.</summary>
-        private static readonly TimeSpan MAX_TRANSIT = TimeSpan.FromMinutes(5);
+        /// <summary>
+        /// Ceiling on a voyage, however large the load.
+        /// </summary>
+        /// <remarks>
+        /// Kept short on purpose. This is help between friends, not a freight contract - somebody who is stuck
+        /// wants the crate now, and a long wait would make asking feel like an imposition. Two minutes is enough
+        /// for a big shipment to cost something without the favour arriving too late to matter.
+        /// </remarks>
+        private static readonly TimeSpan MAX_TRANSIT = TimeSpan.FromMinutes(2);
 
         /// <summary>Shipments that have left but not yet arrived.</summary>
         private readonly List<Shipment> m_inTransit = new List<Shipment>();
