@@ -32,22 +32,21 @@ namespace CaptainParty.Ui
         /// <summary>Caps a single shipment. Stops a slip of the keyboard emptying a base in one click.</summary>
         private const int MAX_PER_SHIPMENT = 10000;
 
+        /// <summary>Starting amount in an offer box, matching the loan UI this row is modelled on.</summary>
+        private const int DEFAULT_OFFER = 100;
+
         private readonly PartyService m_service;
         private readonly ProtosDb m_protosDb;
         private readonly UnlockedProtosDbForUi m_unlockedProtos;
         private readonly Column m_captainsList;
 
         private readonly Column m_root;
-        private readonly Column m_ourRequestsList;
         private readonly Column m_partnerRequestsList;
         private readonly Column m_activityList;
         private readonly Label m_resultLabel;
-        private readonly Label m_previewLabel;
-        private readonly SingleProductPickerUi m_productPicker;
-        private readonly TextField m_quantityField;
+        private MultipleProductsPickerUi m_needsPicker;
 
-        /// <summary>Whatever the picker currently has selected. None until the player chooses something.</summary>
-        private Option<ProductProto> m_selectedProduct = Option<ProductProto>.None;
+
 
         /// <summary>
         /// What the lists last rendered. Rebuilding rows every frame would churn the whole UI sixty times a
@@ -57,11 +56,9 @@ namespace CaptainParty.Ui
         /// Each starts as a value the real signature can never equal, so every list renders once when the window
         /// is first built rather than staying empty until something changes.
         /// </summary>
-        private string m_lastOurRequests = "~unset~";
         private string m_lastPartnerRequests = "~unset~";
         private string m_lastActivity = "~unset~";
         private string m_lastCaptains = "~unset~";
-        private string m_lastPreviewText = "~unset~";
 
         public UiComponent Root => m_root;
 
@@ -77,31 +74,12 @@ namespace CaptainParty.Ui
             // Panels fill the window rather than shrinking to their content.
             m_root.Width(Percent.Hundred);
 
-            m_ourRequestsList = new Column(4);
             m_partnerRequestsList = new Column(6);
             m_activityList = new Column(2);
             m_captainsList = new Column(4);
 
-            // The game's own product picker: a searchable popup grid of icons, exactly as the Loans tab uses.
-            // Far better than typing a name, and it can only ever produce a product that actually exists.
-            m_productPicker = new SingleProductPickerUi(
-                allTradeableProducts,
-                product => m_selectedProduct = Option.Some(product),
-                () => m_selectedProduct,
-                () => m_selectedProduct = Option<ProductProto>.None,
-                null,
-                false,
-                false);
-
-            m_quantityField = new TextField();
-            m_quantityField.Placeholder("Amount".AsLoc());
-            m_quantityField.Width(90);
-
             m_resultLabel = new Label("".AsLoc());
             m_resultLabel.TinyFontSize();
-
-            m_previewLabel = new Label("".AsLoc());
-            m_previewLabel.TinyFontSize();
 
             m_root.Add(buildNeedsSection());
             m_root.Add(sectionWith("Requests".AsLoc(), m_partnerRequestsList));
@@ -128,33 +106,45 @@ namespace CaptainParty.Ui
         }
 
         /// <summary>
-        /// The needs list, with the product picker built into it.
+        /// The needs strip: a plus button followed by an icon per need, each removable on hover.
         /// </summary>
         /// <remarks>
-        /// The picker lives inside the list it feeds, so adding a need is one action in one place. There is no
-        /// amount field: a friend sends what they can spare, which makes a requested number decoration.
+        /// This is the same control the game uses for "what can be dumped by trucks" - a compact row of product
+        /// icons rather than a list of text rows, which is the right shape for a short set of products with no
+        /// quantities attached.
         /// </remarks>
         private UiComponent buildNeedsSection()
         {
             var panel = new PanelWithHeader("Needs".AsLoc());
             panel.Width(Percent.Hundred);
 
-            var column = new Column(6);
-            column.Width(Percent.Hundred);
+            m_needsPicker = new MultipleProductsPickerUi(
+                allTradeableProducts,
+                currentNeeds,
+                product => m_service.AddNeed(product),
+                product => m_service.RemoveNeed(product.Id.Value),
+                "Add what you need from your friends.".AsLoc(),
+                new ButtonVariant(),
+                false,
+                false,
+                false);
 
-            column.Add(m_ourRequestsList);
-
-            var addRow = new Row(6);
-            addRow.AlignItemsCenter();
-            addRow.Add(m_productPicker);
-            addRow.Add(new ButtonText("Add need".AsLoc(), onAddNeedClicked));
-
-            column.Add(addRow);
-            column.Add(m_resultLabel);
-
-            panel.BodyAdd(column);
+            panel.BodyAdd(m_needsPicker);
 
             return panel;
+        }
+
+        private IEnumerable<ProductProto> currentNeeds()
+        {
+            foreach (var entry in m_service.OurRequests)
+            {
+                var product = m_service.FindProduct(entry.Key);
+
+                if (product != null)
+                {
+                    yield return product;
+                }
+            }
         }
 
         private UiComponent productRow(ProductProto product, string productId, int quantity, string note, UiComponent action)
@@ -214,137 +204,12 @@ namespace CaptainParty.Ui
 
             return products;
         }
-
-        private ProductProto findProduct(string text)
-        {
-            if (string.IsNullOrWhiteSpace(text))
-            {
-                return null;
-            }
-
-            var wanted = text.Trim();
-
-            foreach (var product in m_protosDb.All<ProductProto>())
-            {
-                if (string.Equals(product.Id.Value, wanted, StringComparison.OrdinalIgnoreCase)
-                    || string.Equals(product.Strings.Name.TranslatedString, wanted, StringComparison.OrdinalIgnoreCase))
-                {
-                    return product;
-                }
-            }
-
-            return null;
-        }
-
-        private bool readInputs(out ProductProto product, out int quantity)
-        {
-            product = m_selectedProduct.ValueOrNull;
-            quantity = 0;
-
-            if (product == null)
-            {
-                m_resultLabel.Value("Pick a product first.".AsLoc());
-
-                return false;
-            }
-
-            if (!int.TryParse(m_quantityField.GetText(), out quantity) || quantity <= 0)
-            {
-                m_resultLabel.Value("Enter an amount.".AsLoc());
-
-                return false;
-            }
-
-            if (quantity > MAX_PER_SHIPMENT)
-            {
-                quantity = MAX_PER_SHIPMENT;
-            }
-
-            return true;
-        }
-
-        private void onAddNeedClicked()
-        {
-            var product = m_selectedProduct.ValueOrNull;
-
-            if (product == null)
-            {
-                m_resultLabel.Value("Pick a product first.".AsLoc());
-
-                return;
-            }
-
-            m_service.AddNeed(product);
-
-            m_resultLabel.Value($"Added {product.Strings.Name.TranslatedString} to your needs.".AsLoc());
-        }
-
         public void Refresh()
         {
-            refreshPreview();
-            refreshOurRequests();
             refreshPartnerRequests();
             refreshActivity();
             refreshCaptains();
         }
-
-        /// <summary>
-        /// Mirrors what the typed text resolves to, as it is typed.
-        /// </summary>
-        /// <remarks>
-        /// Typing a product name is guesswork without this: the player finds out they got it wrong only after
-        /// clicking. Showing the matched icon, the real name and the amount in stock turns the field into
-        /// something that confirms itself, and answers "can I even send this" before the click.
-        /// </remarks>
-        private void refreshPreview()
-        {
-            var product = m_selectedProduct.ValueOrNull;
-            var text = product?.Id.Value ?? "";
-
-            if (text == m_lastPreviewText)
-            {
-                return;
-            }
-
-            m_lastPreviewText = text;
-
-            m_previewLabel.Value(product == null
-                ? "".AsLoc()
-                : $"You have {m_service.Goods.CountAvailable(product)} {product.Strings.Name.TranslatedString}".AsLoc());
-        }
-
-        private void refreshOurRequests()
-        {
-            var requests = m_service.OurRequests;
-            var signature = describeSignature(requests);
-
-            if (signature == m_lastOurRequests)
-            {
-                return;
-            }
-
-            m_lastOurRequests = signature;
-
-            m_ourRequestsList.Clear();
-
-            if (requests.Count == 0)
-            {
-                m_ourRequestsList.Add(emptyNote("Nothing yet. Add what you need below."));
-
-                return;
-            }
-
-            foreach (var entry in requests)
-            {
-                var product = m_service.FindProduct(entry.Key);
-                var productId = entry.Key;
-
-                var remove = new ButtonText("Remove".AsLoc(), () => m_service.RemoveNeed(productId));
-
-                m_ourRequestsList.Add(productRow(product, productId, 0, null, remove));
-            }
-        }
-
         private void refreshPartnerRequests()
         {
             var partners = m_service.PartnerRequests;
@@ -384,55 +249,49 @@ namespace CaptainParty.Ui
                     // Showing what we hold makes the list actionable: the player can see at a glance whether
                     // they can actually help.
                     var have = product != null ? m_service.Goods.CountAvailable(product) : 0;
-                    // An amount box per row, defaulted to what we can actually spare, so the common case is
-                    // one click. The Send button reports what it can do rather than silently failing.
-                    var stepper = new IntStepper("".AsLoc());
-                    stepper.MinValue(0);
-                    stepper.MaxValue(Math.Min(have, MAX_PER_SHIPMENT));
-                    stepper.Value(Math.Min(have, MAX_PER_SHIPMENT));
-
+                    // Laid out like the game's loan row: amount to give, the total we hold beside it, then the
+                    // action. Starts at 100 so the common case is one click, and is clamped to what we have.
                     var captured = product;
                     var availableNow = have;
 
+                    var amountField = new TextField();
+                    amountField.Width(70);
+                    amountField.Text(Math.Min(DEFAULT_OFFER, Math.Max(availableNow, 0)).ToString());
+
+                    var haveLabel = new Label($"/ {availableNow}".AsLoc());
+
                     var send = new ButtonText("Send".AsLoc(), () =>
                     {
-                        var amount = stepper.CurrentValue;
-
-                        if (captured == null || amount <= 0)
+                        if (captured == null)
                         {
-                            m_resultLabel.Value("Choose an amount to send.".AsLoc());
+                            return;
+                        }
+
+                        if (!int.TryParse(amountField.GetText(), out var amount) || amount <= 0)
+                        {
+                            m_resultLabel.Value("Enter an amount to send.".AsLoc());
 
                             return;
                         }
 
                         if (amount > availableNow)
                         {
-                            m_resultLabel.Value($"You only have {availableNow}.".AsLoc());
+                            m_resultLabel.Value($"You only have {availableNow} to give.".AsLoc());
 
                             return;
                         }
 
-                        m_resultLabel.Value(m_service.SendGoods(captured, amount).AsLoc());
+                        m_resultLabel.Value(m_service.SendGoods(captured, Math.Min(amount, MAX_PER_SHIPMENT)).AsLoc());
                     });
 
                     var action = new Row(4);
                     action.AlignItemsCenter();
+                    action.Add(new Label("Offer:".AsLoc()));
+                    action.Add(amountField);
+                    action.Add(haveLabel);
+                    action.Add(send);
 
-                    if (have > 0)
-                    {
-                        action.Add(stepper);
-                        action.Add(send);
-                    }
-                    else
-                    {
-                        // Nothing to offer: say so rather than showing a control that cannot work.
-                        var none = new Label("none in storage".AsLoc());
-                        none.TinyFontSize();
-
-                        action.Add(none);
-                    }
-
-                    m_partnerRequestsList.Add(productRow(product, line.ProductId, 0, $"you have {have}", action));
+                    m_partnerRequestsList.Add(productRow(product, line.ProductId, 0, null, action));
                 }
             }
         }
@@ -513,21 +372,6 @@ namespace CaptainParty.Ui
 
             return label;
         }
-
-        private string describeSignature(IReadOnlyDictionary<string, int> requests)
-        {
-            var parts = new List<string>();
-
-            foreach (var entry in requests)
-            {
-                parts.Add($"{entry.Key}={entry.Value}");
-            }
-
-            parts.Sort(StringComparer.Ordinal);
-
-            return string.Join("|", parts);
-        }
-
         private string describePartnerSignature(IReadOnlyList<Protocol.RequestsMessage> partners)
         {
             var parts = new List<string>();
