@@ -78,8 +78,9 @@ namespace CaptainParty.Ui
             m_protosDb = protosDb;
             m_unlockedProtos = unlockedProtos;
 
-            m_root = new Column(4);
-            m_root.Padding(4);
+            // 2px matches the game's own window-to-section spacing.
+            m_root = new Column(2);
+            m_root.Padding(2);
 
             // Panels fill the window rather than shrinking to their content.
             m_root.Width(Percent.Hundred);
