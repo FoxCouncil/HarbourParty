@@ -540,18 +540,30 @@ namespace CaptainParty.Ui
                 return row;
             }
 
-            // Only the figure is coloured. Colouring the whole line made the log shout; the number is the part
-            // that carries the direction.
-            var amount = new Label($"{(incoming ? "+" : "")}{entry.Delta}".AsLoc());
-            amount.TinyFontSize();
-            amount.Color(incoming ? ColorRgba.Green : ColorRgba.Red);
+            // The figure in the game's seven-segment readout, coloured by direction. Only the number is
+            // coloured; the words around it stay neutral so the line does not shout.
+            var amount = new Display();
+            amount.MinDigits(3);
+            amount.SetValue($"{(incoming ? "+" : "-")}{Math.Abs(entry.Delta)}".AsLoc());
+            amount.TextColor(incoming ? ColorRgba.Green : ColorRgba.Red);
 
             row.Add(amount);
 
-            var label = new Label($"{(incoming ? "from" : "to")} {entry.Other}".AsLoc());
-            label.TinyFontSize();
+            // Fixed width so "from" and "to" occupy the same column and the names line up down the log.
+            var direction = new Label((incoming ? "from" : "to").AsLoc());
+            direction.TinyFontSize();
+            direction.Width(34.px());
 
-            row.Add(label);
+            row.Add(direction);
+
+            // A read-only field rather than a label: it gives the name the same inset box the game uses for
+            // values, and stays selectable without being editable.
+            var who = new TextField();
+            who.Text(entry.Other ?? "");
+            who.Readonly(true);
+            who.FlexGrow(1, Percent.Zero);
+
+            row.Add(who);
 
             return row;
         }
