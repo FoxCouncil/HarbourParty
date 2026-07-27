@@ -8,6 +8,7 @@ using Mafi.Core.Buildings.Cargo;
 using Mafi.Core.Prototypes;
 using Mafi.Localization;
 using Mafi.Unity.InputControl;
+using Mafi.Unity;
 using Mafi.Unity.Ui.Hud;
 using Mafi.Unity.UiStatic.Toolbar;
 using Mafi.Unity.UiToolkit;
@@ -39,10 +40,46 @@ namespace CaptainParty.Ui
         private readonly UnlockedProtosDbForUi m_unlockedProtos;
         private readonly ProtosDb m_protosDb;
         private FriendsToolbarController m_controller;
+        private readonly string m_iconPath;
 
-        public FriendsWindow(PartyService service, ProtosDb protosDb, UnlockedProtosDbForUi unlockedProtos, UiRoot uiRoot, IGameLoopEvents gameLoop, ToolbarHud toolbar)
+        /// <summary>
+        /// Registers our folder as an asset source and picks the toolbar icon.
+        /// </summary>
+        /// <remarks>
+        /// Falls back to a stock game icon when the mod ships no image, so a missing file is a plain-looking
+        /// button rather than a button that fails to appear.
+        /// </remarks>
+        private static string registerOwnAssets(AssetsDb assetsDb, string modRootPath)
+        {
+            const string fallback = "Assets/Unity/UserInterface/Hud/HudMenu.png";
+
+            if (assetsDb == null || string.IsNullOrEmpty(modRootPath))
+            {
+                return fallback;
+            }
+
+            try
+            {
+                var loader = new ModAssetLoader(modRootPath);
+                var ownIcon = ModAssetLoader.PREFIX + "Icon.png";
+
+                assetsDb.SetAlternativeAssetLoader(loader);
+
+                return loader.ContainsAsset(ownIcon) ? ownIcon : fallback;
+            }
+            catch (Exception ex)
+            {
+                Log.Warning($"CaptainParty: could not register mod assets ({ex.Message}); using a stock icon.");
+
+                return fallback;
+            }
+        }
+
+
+        public FriendsWindow(PartyService service, ProtosDb protosDb, UnlockedProtosDbForUi unlockedProtos, UiRoot uiRoot, IGameLoopEvents gameLoop, ToolbarHud toolbar, AssetsDb assetsDb, string modRootPath)
         {
             m_unlockedProtos = unlockedProtos;
+            m_iconPath = registerOwnAssets(assetsDb, modRootPath);
             m_protosDb = protosDb;
 
             m_uiRoot = uiRoot;
@@ -80,7 +117,7 @@ namespace CaptainParty.Ui
                 toolbar.AddMainMenuButton(
                     "Trade with Friends".AsLoc(),
                     m_controller,
-                    "Assets/Unity/UserInterface/Hud/HudMenu.png",
+                    m_iconPath,
                     TOOLBAR_ORDER,
                     // A registered binding rather than a key polled behind the game's back: it shows up in the
                     // controls settings and the player can rebind it.

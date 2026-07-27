@@ -163,6 +163,9 @@
     <ItemGroup>
       <DeployFile Include="$(TargetDir)*.dll" />
       <DeployFile Include="manifest.json" />
+      <!-- Served at runtime by ModAssetLoader, so it ships as a loose file rather than in a bundle. -->
+      <DeployFile Include="Icon.png" Condition="Exists('Icon.png')" />
+      <DeployFile Include="Thumbnail.png" Condition="Exists('Thumbnail.png')" />
     </ItemGroup>
 
     <MakeDir Directories="$(CoiModDeployDir)" />
