@@ -31,6 +31,9 @@ namespace CaptainParty.Ui
     {
         /// <summary>Places the button after the game's own main-menu entries rather than among them.</summary>
         /// <summary>Just before the game's Trade button, which sits at 440.</summary>
+        /// <summary>Shown in the window title and registered as a rebindable binding.</summary>
+        private const KeyCode TOGGLE_KEY = KeyCode.F4;
+
         private const float TOOLBAR_ORDER = 430f;
 
         private readonly UiRoot m_uiRoot;
@@ -87,7 +90,8 @@ namespace CaptainParty.Ui
             m_uiRoot = uiRoot;
             m_content = new TradeTabContent(service, protosDb, unlockedProtos);
 
-            m_window = new Window("Trade with Friends".AsLoc(), false);
+            // Hotkey in the title, matching how the game labels its own windows ("Trade  F3").
+            m_window = new Window($"Trade with Friends  {TOGGLE_KEY}".AsLoc(), false);
             m_window.MakeMovableAndEnablePositionSaving();
             // Content goes into Body, not into the window itself. Window.Add appends a sibling of the frame, so
             // everything added that way renders outside and below it - which is what kept happening. The game's
@@ -123,7 +127,7 @@ namespace CaptainParty.Ui
                     TOOLBAR_ORDER,
                     // A registered binding rather than a key polled behind the game's back: it shows up in the
                     // controls settings and the player can rebind it.
-                    _ => KeyBindings.FromKey(KbCategory.Tools, ShortcutMode.Game, KeyCode.F4));
+                    _ => KeyBindings.FromKey(KbCategory.Tools, ShortcutMode.Game, TOGGLE_KEY));
 
                 Log.Info("CaptainParty: added the Trade with Friends toolbar button (F4).");
             }
