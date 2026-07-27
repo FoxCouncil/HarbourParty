@@ -248,9 +248,9 @@ namespace CaptainParty.Ui
             // Whole seconds of remaining cooldown are part of the fingerprint, so the Send button redraws once
             // per second while restocking and then stops. Without this the countdown froze at whatever it showed
             // when the row was built.
-            var restocking = (int)m_service.RestockRemaining().TotalSeconds;
+            var restockSeconds = (int)m_service.RestockRemaining().TotalSeconds;
 
-            var signature = describePartnerSignature(partners) + "/" + m_selectedCaptainGuid + "/" + restocking;
+            var signature = describePartnerSignature(partners) + "/" + m_selectedCaptainGuid + "/" + restockSeconds;
 
             if (signature == m_lastPartnerRequests)
             {
