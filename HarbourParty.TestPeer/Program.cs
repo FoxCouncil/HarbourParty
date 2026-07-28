@@ -71,8 +71,7 @@ namespace HarbourParty.TestPeer
 
                 foreach (var want in options.Wants)
                 {
-                    // Zero means "any amount" - needs do not carry quantities.
-                    requests.Lines.Add(new RequestLine { ProductId = want, Quantity = 0 });
+                    requests.Lines.Add(new RequestLine { ProductId = want });
                 }
 
                 session.PublishRequests(requests);

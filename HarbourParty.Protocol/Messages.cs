@@ -42,7 +42,9 @@ namespace HarbourParty.Protocol
         /// Bumped whenever the wire format changes in a way that would make an older peer misread a message.
         /// Checked during the handshake so a mismatch is a clean rejection rather than a mysterious desync.
         /// </summary>
-        public const int PROTOCOL_VERSION = 1;
+        // 2: the want list dropped its per-line quantity. Bumped because the Requests message lost a field, so a
+        // version 1 peer would read the next line's product id out of the space the quantity used to occupy.
+        public const int PROTOCOL_VERSION = 2;
 
         public const int DEFAULT_PORT = 27960;
     }
@@ -218,8 +220,6 @@ namespace HarbourParty.Protocol
     public sealed class RequestLine
     {
         public string ProductId;
-
-        public int Quantity;
     }
 
     /// <summary>
@@ -245,8 +245,7 @@ namespace HarbourParty.Protocol
 
             foreach (var line in Lines)
             {
-                    writer.WriteString(line.ProductId);
-                writer.WriteInt32(line.Quantity);
+                writer.WriteString(line.ProductId);
             }
 
             return writer.ToArray();
@@ -265,8 +264,7 @@ namespace HarbourParty.Protocol
             {
                 message.Lines.Add(new RequestLine
                 {
-                    ProductId = reader.ReadString(),
-                    Quantity = reader.ReadInt32()
+                    ProductId = reader.ReadString()
                 });
             }
 
