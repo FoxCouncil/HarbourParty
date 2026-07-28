@@ -3,12 +3,19 @@
 	"version": "0.1.0",
 	"display_name": "Captain Party",
 	"description_short": "Trade goods with friends playing their own worlds on your local network.",
-	"description_long": "Captain Party lets you and your friends help each other out across separate saves.\n\nEveryone plays their own island as normal. Run Captain Party on the same local network and you find each other automatically - no addresses, no lobbies, no accounts. Each captain keeps a list of what they need, everyone can see everyone else's list, and you ship goods across with a single click.\n\n- Automatic discovery of other captains on your LAN\n- A shared board of what each captain needs\n- Send any unlocked product from your Trading Dock; it arrives in theirs\n- A trade log showing everything sent and received\n- A 30 second restock cooldown between shipments\n\nRequires the Trade dock research. Every captain must be on the same game version with the same mods.",
-	"authors": ["Fox"],
+	"description_long": "Captain Party lets you and your friends help each other out across separate saves.\n\nEveryone plays their own island as normal. Run Captain Party on the same local network and you find each other automatically - no addresses, no lobbies, no accounts. Each captain keeps a list of what they need, everyone can see everyone else's list, and you ship goods across with a single click.\n\n- Automatic discovery of other captains on your LAN\n- A shared board of what each captain needs\n- Send any unlocked product from your Trading Dock; it arrives in theirs\n- A trade log showing everything sent and received\n\nRequires the Trade dock research. Every captain must be on the same game version with the same mods.",
+	"authors": [
+		"Fox"
+	],
 	"min_game_version": "0.8.6",
 	"max_verified_game_version": "0.8.6a",
-	"links": ["https://github.com/FoxCouncil/CaptainParty"],
-	"primary_dlls": ["CaptainParty.Protocol.dll", "CaptainParty.dll"],
+	"links": [
+		"https://github.com/FoxCouncil/CaptainParty"
+	],
+	"primary_dlls": [
+		"CaptainParty.Protocol.dll",
+		"CaptainParty.dll"
+	],
 	"non_locking_dll_load": true,
 	"can_add_to_saved_game": true,
 	"can_remove_from_saved_game": true,

@@ -50,7 +50,8 @@ namespace CaptainParty.EditorTools
 
                 importer.textureType = TextureImporterType.Sprite;
                 importer.alphaIsTransparency = true;
-                importer.mipmapEnabled = false;
+                importer.mipmapEnabled = true;
+                importer.filterMode = FilterMode.Trilinear;
                 importer.assetBundleName = BUNDLE_NAME;
 
                 importer.SaveAndReimport();
