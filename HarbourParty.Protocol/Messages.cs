@@ -42,9 +42,7 @@ namespace HarbourParty.Protocol
         /// Bumped whenever the wire format changes in a way that would make an older peer misread a message.
         /// Checked during the handshake so a mismatch is a clean rejection rather than a mysterious desync.
         /// </summary>
-        // 2: the want list dropped its per-line quantity. Bumped because the Requests message lost a field, so a
-        // version 1 peer would read the next line's product id out of the space the quantity used to occupy.
-        public const int PROTOCOL_VERSION = 2;
+        public const int PROTOCOL_VERSION = 1;
 
         public const int DEFAULT_PORT = 27960;
     }
