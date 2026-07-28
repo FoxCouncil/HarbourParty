@@ -4,7 +4,9 @@
     <!-- Captain of Industry 0.8.6 (Update 4.2) ships its assemblies as .NET Standard 2.1 (Unity 6.3). -->
     <TargetFramework>netstandard2.1</TargetFramework>
     <LangVersion>latest</LangVersion>
-    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <!-- On, so the version properties below reach the assembly. With this off the SDK emits no
+         version attribute at all and the game log reports the mod as 0.0.0.0. -->
+    <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <EnableDefaultNoneItems>false</EnableDefaultNoneItems>
 
@@ -41,6 +43,11 @@
 
     <!-- Names the packaged zip. Keep in step with "version" in manifest.json. -->
     <ModVersion>1.0.0</ModVersion>
+
+    <!-- GenerateAssemblyInfo is off, so these are what stop the assembly reporting 0.0.0.0 in the game log. -->
+    <Version>$(ModVersion)</Version>
+    <AssemblyVersion>$(ModVersion).0</AssemblyVersion>
+    <FileVersion>$(ModVersion).0</FileVersion>
     <CoiModDeployDir>$(CoiModsDir)\$(CoiModId)</CoiModDeployDir>
   </PropertyGroup>
 
