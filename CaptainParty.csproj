@@ -40,7 +40,7 @@
     <CoiModId>captain-party</CoiModId>
 
     <!-- Names the packaged zip. Keep in step with "version" in manifest.json. -->
-    <ModVersion>0.2.0</ModVersion>
+    <ModVersion>1.0.0</ModVersion>
     <CoiModDeployDir>$(CoiModsDir)\$(CoiModId)</CoiModDeployDir>
   </PropertyGroup>
 

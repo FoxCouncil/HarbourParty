@@ -38,7 +38,7 @@ namespace CaptainParty.Protocol
         /// Bumped whenever the wire format changes in a way that would make an older peer misread a message.
         /// Checked during the handshake so a mismatch is a clean rejection rather than a mysterious desync.
         /// </summary>
-        public const int PROTOCOL_VERSION = 3;
+        public const int PROTOCOL_VERSION = 1;
 
         public const int DEFAULT_PORT = 27960;
     }
