@@ -9,6 +9,13 @@ using Mafi.Core.Prototypes;
 
 namespace CaptainParty.Sync
 {
+    /// <summary>Goods sent but not yet acknowledged, kept so a partial acceptance can be refunded.</summary>
+    public sealed class ProductQuantityInFlight
+    {
+        public ProductProto Product;
+        public int Quantity;
+    }
+
     /// <summary>One line of the trade ledger.</summary>
     public sealed class TradeLogEntry
     {
@@ -43,6 +50,9 @@ namespace CaptainParty.Sync
 
         private int m_frameCounter;
         private int m_nextOfferId = 1;
+
+        /// <summary>What each in-flight offer contained, so an unaccepted remainder can be given back.</summary>
+        private readonly Dictionary<int, ProductQuantityInFlight> m_inFlight = new Dictionary<int, ProductQuantityInFlight>();
 
         public PartySession Session => m_session;
 
@@ -209,9 +219,11 @@ namespace CaptainParty.Sync
                 return $"No {product.Strings.Name} available to send.";
             }
 
+            var offerId = m_nextOfferId++;
+
             var delivered = m_session.SendTradeOfferTo(toCaptainGuid, new TradeOfferMessage
             {
-                OfferId = m_nextOfferId++,
+                OfferId = offerId,
                 Kind = TradeKind.Product,
                 ProductId = product.Id.Value,
                 Quantity = withdrawn,
@@ -226,6 +238,8 @@ namespace CaptainParty.Sync
 
                 return "That captain is no longer connected.";
             }
+
+            m_inFlight[offerId] = new ProductQuantityInFlight { Product = product, Quantity = withdrawn };
 
             var message = $"Sent {withdrawn} {product.Strings.Name.TranslatedString}";
 
@@ -270,13 +284,37 @@ namespace CaptainParty.Sync
             }
         }
 
+        /// <summary>
+        /// Reconciles a partner's answer with what we actually sent.
+        /// </summary>
+        /// <remarks>
+        /// A receiver can take less than was offered - their storage may be full, or the product unknown to them.
+        /// The goods have already left here, so anything they could not take must be put back or it is destroyed
+        /// outright. This loop previously did nothing, which quietly ate the remainder of every partial delivery.
+        /// </remarks>
         private void drainTradeResults()
         {
             InboundTradeResult result;
 
             while ((result = m_session.TryTakeTradeResult()) != null)
             {
+                if (!m_inFlight.TryGetValue(result.OfferId, out var sent))
+                {
+                    continue;
+                }
 
+                m_inFlight.Remove(result.OfferId);
+
+                var returned = sent.Quantity - result.QuantityAccepted;
+
+                if (returned <= 0)
+                {
+                    continue;
+                }
+
+                var putBack = Goods.Deposit(sent.Product, returned);
+
+                note(sent.Product, putBack, "returned");
             }
         }
 
