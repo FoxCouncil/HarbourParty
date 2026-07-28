@@ -574,10 +574,29 @@ namespace CaptainParty.Protocol
             return null;
         }
 
-        /// <summary>Sends goods to every partner. With one partner this is simply "send it to them".</summary>
-        public void SendTradeOffer(TradeOfferMessage offer)
+        /// <summary>
+        /// Sends goods to one specific captain.
+        /// </summary>
+        /// <remarks>
+        /// Targeted rather than broadcast. Broadcasting meant a shipment meant for one friend was delivered to
+        /// everyone connected, quietly multiplying the goods that left storage.
+        /// </remarks>
+        public bool SendTradeOfferTo(string peerGuid, TradeOfferMessage offer)
         {
-            broadcast(offer.Serialize());
+            lock (m_lock)
+            {
+                foreach (var peer in m_peers)
+                {
+                    if (peer.PeerGuid == peerGuid && peer.PeerId >= 0)
+                    {
+                        peer.Send(offer.Serialize());
+
+                        return true;
+                    }
+                }
+            }
+
+            return false;
         }
 
         /// <summary>Answers a shipment on the link it arrived on, so the sender learns what actually landed.</summary>

@@ -190,16 +190,16 @@ namespace CaptainParty.Sync
         /// Sending first and deducting later would let a shipment be created out of nothing whenever the withdrawal
         /// turned out to be short.
         /// </remarks>
-        public string SendGoods(ProductProto product, int quantity)
+        public string SendGoods(string toCaptainGuid, ProductProto product, int quantity)
         {
             if (product == null || quantity <= 0)
             {
                 return "Nothing to send.";
             }
 
-            if (m_session.PeerCount == 0)
+            if (string.IsNullOrEmpty(toCaptainGuid))
             {
-                return "No captain to trade with.";
+                return "Pick a captain to send to.";
             }
 
             var withdrawn = Goods.Withdraw(product, quantity);
@@ -209,7 +209,7 @@ namespace CaptainParty.Sync
                 return $"No {product.Strings.Name} available to send.";
             }
 
-            m_session.SendTradeOffer(new TradeOfferMessage
+            var delivered = m_session.SendTradeOfferTo(toCaptainGuid, new TradeOfferMessage
             {
                 OfferId = m_nextOfferId++,
                 Kind = TradeKind.Product,
@@ -218,9 +218,18 @@ namespace CaptainParty.Sync
                 SenderName = m_session.LocalPeerName
             });
 
+            if (!delivered)
+            {
+                // That captain went away between the click and the send; put the goods back rather than
+                // destroying them.
+                Goods.Deposit(product, withdrawn);
+
+                return "That captain is no longer connected.";
+            }
+
             var message = $"Sent {withdrawn} {product.Strings.Name.TranslatedString}";
 
-            note(product, -withdrawn, describePartners());
+            note(product, -withdrawn, nameOf(toCaptainGuid));
 
             return message;
         }
@@ -369,12 +378,18 @@ namespace CaptainParty.Sync
             Log.Info($"CaptainParty: {delta:+#;-#;0} {product?.Id.Value ?? "unknown"} with {other}");
         }
 
-        /// <summary>Who a broadcast shipment went to, for the log line.</summary>
-        private string describePartners()
+        /// <summary>Name of a captain, for the log line.</summary>
+        private string nameOf(string peerGuid)
         {
-            var captains = m_session.Captains;
+            foreach (var captain in m_session.Captains)
+            {
+                if (captain.PeerGuid == peerGuid)
+                {
+                    return captain.Name;
+                }
+            }
 
-            return captains.Count == 1 ? captains[0].Name : $"{captains.Count} captains";
+            return "unknown captain";
         }
 
         public void Shutdown()

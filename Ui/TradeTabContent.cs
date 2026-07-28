@@ -335,7 +335,7 @@ namespace CaptainParty.Ui
                             return;
                         }
 
-                        m_resultLabel.Value(m_service.SendGoods(captured, Math.Min(amount, MAX_PER_SHIPMENT)).AsLoc());
+                        m_resultLabel.Value(m_service.SendGoods(m_selectedCaptainGuid, captured, Math.Min(amount, MAX_PER_SHIPMENT)).AsLoc());
                     });
 
                     send.Tooltip(sendTooltip, false, false, false);
