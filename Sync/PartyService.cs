@@ -1,10 +1,10 @@
-// Captain Party - a Captain of Industry mod.
+// Harbour Party - a Captain of Industry mod.
 // Copyright (c) 2023-2026 Fox. Licensed under COI-Open 1.0; see LICENSE.
 // https://www.captain-of-industry.com/modding-policy
 
 using System;
 using System.Collections.Generic;
-using CaptainParty.Protocol;
+using HarbourParty.Protocol;
 using Mafi;
 using Mafi.Core;
 using Mafi.Core.GameLoop;
@@ -12,7 +12,7 @@ using Mafi.Core.Products;
 using System.IO;
 using Mafi.Core.Prototypes;
 
-namespace CaptainParty.Sync
+namespace HarbourParty.Sync
 {
     /// <summary>Goods sent but not yet acknowledged, kept so a partial acceptance can be refunded.</summary>
     public sealed class ProductQuantityInFlight
@@ -126,7 +126,7 @@ namespace CaptainParty.Sync
             }
             catch (Exception ex)
             {
-                Log.Info($"CaptainParty: could not read the Steam name ({ex.GetType().Name}); using the machine name.");
+                Log.Info($"HarbourParty: could not read the Steam name ({ex.GetType().Name}); using the machine name.");
             }
 
             return Environment.MachineName;
@@ -138,7 +138,7 @@ namespace CaptainParty.Sync
 
             if (m_session.State == SessionState.Faulted)
             {
-                Log.Warning($"CaptainParty: {m_session.StatusMessage}");
+                Log.Warning($"HarbourParty: {m_session.StatusMessage}");
 
                 return;
             }
@@ -150,11 +150,11 @@ namespace CaptainParty.Sync
 
             if (m_discovery.FaultReason != null)
             {
-                Log.Warning($"CaptainParty: discovery unavailable ({m_discovery.FaultReason}); other captains will not be found.");
+                Log.Warning($"HarbourParty: discovery unavailable ({m_discovery.FaultReason}); other captains will not be found.");
             }
             else
             {
-                Log.Info($"CaptainParty: listening on port {m_session.BoundPort} as '{m_session.LocalPeerName}'; mod set is '{ModSetFingerprint}'.");
+                Log.Info($"HarbourParty: listening on port {m_session.BoundPort} as '{m_session.LocalPeerName}'; mod set is '{ModSetFingerprint}'.");
             }
         }
 
@@ -372,7 +372,7 @@ namespace CaptainParty.Sync
             get
             {
                 var root = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-                var dir = Path.Combine(root, "Captain of Industry", "CaptainParty");
+                var dir = Path.Combine(root, "Captain of Industry", "HarbourParty");
 
                 Directory.CreateDirectory(dir);
 
@@ -407,7 +407,7 @@ namespace CaptainParty.Sync
             }
             catch (Exception ex)
             {
-                Log.Warning($"CaptainParty: could not save your needs list: {ex.Message}");
+                Log.Warning($"HarbourParty: could not save your needs list: {ex.Message}");
             }
         }
 
@@ -432,11 +432,11 @@ namespace CaptainParty.Sync
                     }
                 }
 
-                Log.Info($"CaptainParty: restored {m_ourRequests.Count} need(s).");
+                Log.Info($"HarbourParty: restored {m_ourRequests.Count} need(s).");
             }
             catch (Exception ex)
             {
-                Log.Warning($"CaptainParty: could not read your needs list: {ex.Message}");
+                Log.Warning($"HarbourParty: could not read your needs list: {ex.Message}");
             }
         }
 
@@ -504,7 +504,7 @@ namespace CaptainParty.Sync
                 m_log.RemoveAt(m_log.Count - 1);
             }
 
-            Log.Info($"CaptainParty: {delta:+#;-#;0} {product?.Id.Value ?? "unknown"} with {other}");
+            Log.Info($"HarbourParty: {delta:+#;-#;0} {product?.Id.Value ?? "unknown"} with {other}");
         }
 
         /// <summary>Name of a captain, for the log line.</summary>

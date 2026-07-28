@@ -1,4 +1,4 @@
-// Captain Party - a Captain of Industry mod.
+// Harbour Party - a Captain of Industry mod.
 // Copyright (c) 2023-2026 Fox. Licensed under COI-Open 1.0; see LICENSE.
 // https://www.captain-of-industry.com/modding-policy
 
@@ -8,7 +8,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Threading;
 
-namespace CaptainParty.Protocol
+namespace HarbourParty.Protocol
 {
     public enum SessionState
     {
@@ -198,7 +198,7 @@ namespace CaptainParty.Protocol
                     m_acceptThread = new Thread(acceptLoop)
                     {
                         IsBackground = true,
-                        Name = "CaptainParty accept"
+                        Name = "HarbourParty accept"
                     };
 
                     m_acceptThread.Start();
@@ -240,7 +240,7 @@ namespace CaptainParty.Protocol
             var thread = new Thread(() => connect(host, port, expectedPeerGuid))
             {
                 IsBackground = true,
-                Name = $"CaptainParty dial {host}:{port}"
+                Name = $"HarbourParty dial {host}:{port}"
             };
 
             thread.Start();

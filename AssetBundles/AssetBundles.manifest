@@ -1,9 +1,9 @@
 ManifestFileVersion: 0
 UnityVersion: 6000.3.19f1
-CRC: 3538641240
+CRC: 1252063768
 HashAppended: 0
 AssetBundleManifest:
   AssetBundleInfos:
     Info_0:
-      Name: captainparty
+      Name: harbourparty
       Dependencies: {}

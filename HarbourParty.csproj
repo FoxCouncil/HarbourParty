@@ -12,7 +12,7 @@
       This project sits at the repository root, so its default **/*.cs glob would otherwise swallow the sibling
       projects' sources and their generated obj/ files (which produces duplicate-assembly-attribute errors).
     -->
-    <DefaultItemExcludes>$(DefaultItemExcludes);CaptainParty.Protocol\**;CaptainParty.TestPeer\**;UnityAssets\**</DefaultItemExcludes>
+    <DefaultItemExcludes>$(DefaultItemExcludes);HarbourParty.Protocol\**;HarbourParty.TestPeer\**;UnityAssets\**</DefaultItemExcludes>
   </PropertyGroup>
 
   <!--
@@ -37,7 +37,7 @@
     <CoiModsDir>$(APPDATA)\Captain of Industry\Mods</CoiModsDir>
 
     <!-- The game requires the mod directory name to equal the mod id, so this MUST match "id" in manifest.json. -->
-    <CoiModId>captain-party</CoiModId>
+    <CoiModId>harbour-party</CoiModId>
 
     <!-- Names the packaged zip. Keep in step with "version" in manifest.json. -->
     <ModVersion>1.0.0</ModVersion>
@@ -147,7 +147,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="CaptainParty.Protocol\CaptainParty.Protocol.csproj" />
+    <ProjectReference Include="HarbourParty.Protocol\HarbourParty.Protocol.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -160,7 +160,7 @@
   -->
   <Target Name="DeployToGame" AfterTargets="Build" Condition="'$(DeployToGame)' == 'true'">
     <!--
-      Every DLL in the output ships, not just this project's: the mod now depends on CaptainParty.Protocol, and
+      Every DLL in the output ships, not just this project's: the mod now depends on HarbourParty.Protocol, and
       manifest.json must list it first because non_locking_dll_load does not resolve dependencies automatically.
     -->
     <ItemGroup>
@@ -178,11 +178,11 @@
     <MakeDir Directories="$(CoiModDeployDir)" />
     <Copy SourceFiles="@(BundleFile)" DestinationFolder="$(CoiModDeployDir)\AssetBundles" Condition="'@(BundleFile)' != ''" />
     <Copy SourceFiles="@(DeployFile)" DestinationFolder="$(CoiModDeployDir)" />
-    <Message Importance="high" Text="CaptainParty deployed to $(CoiModDeployDir)" />
+    <Message Importance="high" Text="HarbourParty deployed to $(CoiModDeployDir)" />
   </Target>
 
   <!--
-    Produces a zip to hand to another player. The files sit inside a captain-party folder in the archive, so
+    Produces a zip to hand to another player. The files sit inside a harbour-party folder in the archive, so
     unpacking into the mods directory yields a directory named after the mod id, which the game requires.
   -->
   <Target Name="Package" AfterTargets="Build" Condition="'$(Package)' == 'true'">

@@ -1,11 +1,11 @@
-// Captain Party - a Captain of Industry mod.
+// Harbour Party - a Captain of Industry mod.
 // Copyright (c) 2023-2026 Fox. Licensed under COI-Open 1.0; see LICENSE.
 // https://www.captain-of-industry.com/modding-policy
 
 using System;
 using System.Collections.Generic;
-using CaptainParty.Sync;
-using CaptainParty.Ui;
+using HarbourParty.Sync;
+using HarbourParty.Ui;
 using Mafi;
 using Mafi.Collections;
 using Mafi.Core;
@@ -21,13 +21,13 @@ using Mafi.Unity;
 using Mafi.Unity.Ui.Hud;
 using Mafi.Unity.UiToolkit;
 
-namespace CaptainParty
+namespace HarbourParty
 {
     /// <summary>
     /// Implements <see cref="IMod"/> directly rather than deriving <see cref="DataOnlyMod"/>: the latter seals
     /// RegisterDependencies and Initialize, which is where the session/networking services have to be wired up.
     /// </summary>
-    public sealed class CaptainPartyMod : IMod
+    public sealed class HarbourPartyMod : IMod
     {
         public ModManifest Manifest { get; }
 
@@ -46,18 +46,18 @@ namespace CaptainParty
         private IGameLoopEvents m_gameLoop;
         private DependencyResolver m_resolver;
 
-        public CaptainPartyMod(ModManifest manifest)
+        public HarbourPartyMod(ModManifest manifest)
         {
             Manifest = manifest;
             JsonConfig = new ModJsonConfig(this);
 
             // Log output goes to the game log and can be mirrored to the in-game console with `also_log_to_console`.
-            Log.Info($"CaptainParty {manifest.Version}: constructed");
+            Log.Info($"HarbourParty {manifest.Version}: constructed");
         }
 
         public void RegisterPrototypes(ProtoRegistrator registrator)
         {
-            Log.Info("CaptainParty: registering prototypes");
+            Log.Info("HarbourParty: registering prototypes");
 
             registrator.RegisterAllProducts();
         }
@@ -93,7 +93,7 @@ namespace CaptainParty
             // on the network there would be pure noise, so the whole service is skipped.
             if (!hasUserInterface(m_resolver))
             {
-                Log.Info("CaptainParty: no user interface, skipping the party service.");
+                Log.Info("HarbourParty: no user interface, skipping the party service.");
 
                 return;
             }
@@ -112,7 +112,7 @@ namespace CaptainParty
             }
             catch (Exception ex)
             {
-                Log.Warning($"CaptainParty: failed to start ({ex.GetType().Name}: {ex.Message}). The game is unaffected.");
+                Log.Warning($"HarbourParty: failed to start ({ex.GetType().Name}: {ex.Message}). The game is unaffected.");
             }
         }
 
@@ -136,7 +136,7 @@ namespace CaptainParty
 
                 if (uiRoot == null)
                 {
-                    Log.Info("CaptainParty: no UI root, running headless without the Friends window.");
+                    Log.Info("HarbourParty: no UI root, running headless without the Friends window.");
 
                     return;
                 }
@@ -145,7 +145,7 @@ namespace CaptainParty
             }
             catch (Exception ex)
             {
-                Log.Info($"CaptainParty: Friends window not created ({ex.GetType().Name}: {ex.Message}). This is expected in a headless game.");
+                Log.Info($"HarbourParty: Friends window not created ({ex.GetType().Name}: {ex.Message}). This is expected in a headless game.");
             }
         }
 
@@ -161,7 +161,7 @@ namespace CaptainParty
             }
             catch (Exception ex)
             {
-                Log.Info($"CaptainParty: no toolbar available ({ex.GetType().Name}).");
+                Log.Info($"HarbourParty: no toolbar available ({ex.GetType().Name}).");
 
                 return null;
             }
@@ -185,7 +185,7 @@ namespace CaptainParty
             }
             catch (Exception ex)
             {
-                Log.Info($"CaptainParty: could not identify the save ({ex.GetType().Name}); needs will be shared.");
+                Log.Info($"HarbourParty: could not identify the save ({ex.GetType().Name}); needs will be shared.");
 
                 return "default";
             }

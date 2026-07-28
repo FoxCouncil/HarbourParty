@@ -5,12 +5,12 @@
     <TargetFramework>net8.0</TargetFramework>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
-    <RootNamespace>CaptainParty.TestPeer</RootNamespace>
-    <AssemblyName>CaptainParty.TestPeer</AssemblyName>
+    <RootNamespace>HarbourParty.TestPeer</RootNamespace>
+    <AssemblyName>HarbourParty.TestPeer</AssemblyName>
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\CaptainParty.Protocol\CaptainParty.Protocol.csproj" />
+    <ProjectReference Include="..\HarbourParty.Protocol\HarbourParty.Protocol.csproj" />
   </ItemGroup>
 
 </Project>

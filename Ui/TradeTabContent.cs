@@ -1,11 +1,11 @@
-// Captain Party - a Captain of Industry mod.
+// Harbour Party - a Captain of Industry mod.
 // Copyright (c) 2023-2026 Fox. Licensed under COI-Open 1.0; see LICENSE.
 // https://www.captain-of-industry.com/modding-policy
 
 using System;
 using System.Collections.Generic;
-using CaptainParty.Protocol;
-using CaptainParty.Sync;
+using HarbourParty.Protocol;
+using HarbourParty.Sync;
 using Mafi;
 using Mafi.Core.Products;
 using Mafi.Core.Prototypes;
@@ -16,7 +16,7 @@ using Mafi.Unity.Ui.Library;
 using Mafi.Unity.UiToolkit.Component;
 using Mafi.Unity.UiToolkit.Library;
 
-namespace CaptainParty.Ui
+namespace HarbourParty.Ui
 {
     /// <summary>
     /// Contents of the Trade with Friends window: a want list, the partners' want lists, and a way to ship goods.
@@ -105,7 +105,7 @@ namespace CaptainParty.Ui
 
             m_root.Add(buildNeedsSection());
             m_root.Add(sectionWith("Requests".AsLoc(), "What other captains on your network are short of. Offer them anything you can spare.".AsLoc(), m_partnerRequestsList));
-            m_root.Add(sectionWith("Captains Online".AsLoc(), "Other players running Captain Party on this network. They connect automatically. Select one to see what they need.".AsLoc(), m_captainsList));
+            m_root.Add(sectionWith("Captains Online".AsLoc(), "Other players running Harbour Party on this network. They connect automatically. Select one to see what they need.".AsLoc(), m_captainsList));
             m_root.Add(sectionWith("Trade Log".AsLoc(), "Goods sent and received in this session.".AsLoc(), m_activityScroller));
         }
 

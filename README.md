@@ -1,8 +1,8 @@
-# Captain Party
+# Harbour Party
 
 A Captain of Industry mod for trading goods with friends on your local network.
 
-Everyone plays their own island. Run Captain Party on the same LAN and you find each
+Everyone plays their own island. Run Harbour Party on the same LAN and you find each
 other automatically - no addresses, no lobbies, no accounts. Each captain lists what
 they need, everyone sees those lists, and you ship goods across with one click.
 
@@ -20,18 +20,18 @@ Requires the Trade dock research.
 Needs Captain of Industry installed. The project finds it automatically in the usual
 Steam locations, or set `COI_ROOT` to the game folder.
 
-    dotnet build CaptainParty.csproj                        # build
-    dotnet build CaptainParty.csproj /p:DeployToGame=true   # build and install locally
-    dotnet build CaptainParty.csproj /p:Package=true        # build a distributable zip
+    dotnet build HarbourParty.csproj                        # build
+    dotnet build HarbourParty.csproj /p:DeployToGame=true   # build and install locally
+    dotnet build HarbourParty.csproj /p:Package=true        # build a distributable zip
 
 The toolbar icon lives in a Unity asset bundle, rebuilt only when the art changes:
 
-    Unity.exe -batchmode -quit -projectPath UnityAssets       -executeMethod CaptainParty.EditorTools.BuildCaptainPartyBundle.Build
+    Unity.exe -batchmode -quit -projectPath UnityAssets       -executeMethod HarbourParty.EditorTools.BuildHarbourPartyBundle.Build
 
 Unity must be the same version the game ships (6000.3.19f1) - asset bundles are
 serialisation-version locked.
 
-`CaptainParty.TestPeer` is a headless stand-in that speaks the protocol without the
+`HarbourParty.TestPeer` is a headless stand-in that speaks the protocol without the
 game, so the network side can be exercised without launching two copies.
 
 ## Licence

@@ -1,4 +1,4 @@
-// Captain Party - a Captain of Industry mod.
+// Harbour Party - a Captain of Industry mod.
 // Copyright (c) 2023-2026 Fox. Licensed under COI-Open 1.0; see LICENSE.
 // https://www.captain-of-industry.com/modding-policy
 
@@ -6,7 +6,7 @@ using System.IO;
 using UnityEditor;
 using UnityEngine;
 
-namespace CaptainParty.EditorTools
+namespace HarbourParty.EditorTools
 {
     /// <summary>
     /// Builds the mod's asset bundle.
@@ -25,24 +25,24 @@ namespace CaptainParty.EditorTools
     /// <para>
     /// Run headless:
     /// <code>
-    /// Unity.exe -batchmode -quit -projectPath &lt;UnityAssets&gt; -executeMethod CaptainParty.EditorTools.BuildCaptainPartyBundle.Build
+    /// Unity.exe -batchmode -quit -projectPath &lt;UnityAssets&gt; -executeMethod HarbourParty.EditorTools.BuildHarbourPartyBundle.Build
     /// </code>
     /// </para>
     /// </remarks>
-    public static class BuildCaptainPartyBundle
+    public static class BuildHarbourPartyBundle
     {
         /// <summary>Bundle name. The game loads bundles by directory, so this only has to be unique among ours.</summary>
-        private const string BUNDLE_NAME = "captainparty";
+        private const string BUNDLE_NAME = "harbourparty";
 
         /// <summary>Where the mod expects bundles; the game auto-registers this folder for every mod.</summary>
         private const string OUTPUT_DIR = "../AssetBundles";
 
-        [MenuItem("Captain Party/Build Asset Bundle")]
+        [MenuItem("Harbour Party/Build Asset Bundle")]
         public static void Build()
         {
             // Textures default to compressed formats sized for 3D. UI icons want the source pixels and an alpha
             // channel, so the importer is configured explicitly rather than left on defaults.
-            foreach (var guid in AssetDatabase.FindAssets("t:Texture2D", new[] { "Assets/CaptainParty" }))
+            foreach (var guid in AssetDatabase.FindAssets("t:Texture2D", new[] { "Assets/HarbourParty" }))
             {
                 var path = AssetDatabase.GUIDToAssetPath(guid);
                 var importer = AssetImporter.GetAtPath(path) as TextureImporter;
@@ -60,7 +60,7 @@ namespace CaptainParty.EditorTools
 
                 importer.SaveAndReimport();
 
-                Debug.Log($"CaptainParty: staged '{path}' into bundle '{BUNDLE_NAME}'.");
+                Debug.Log($"HarbourParty: staged '{path}' into bundle '{BUNDLE_NAME}'.");
             }
 
             var output = Path.GetFullPath(Path.Combine(Application.dataPath, "..", OUTPUT_DIR));
@@ -74,14 +74,14 @@ namespace CaptainParty.EditorTools
 
             if (manifest == null)
             {
-                Debug.LogError("CaptainParty: asset bundle build failed.");
+                Debug.LogError("HarbourParty: asset bundle build failed.");
 
                 return;
             }
 
             foreach (var name in manifest.GetAllAssetBundles())
             {
-                Debug.Log($"CaptainParty: built bundle '{name}' into {output}");
+                Debug.Log($"HarbourParty: built bundle '{name}' into {output}");
             }
         }
     }

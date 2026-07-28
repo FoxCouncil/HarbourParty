@@ -1,4 +1,4 @@
-// Captain Party - a Captain of Industry mod.
+// Harbour Party - a Captain of Industry mod.
 // Copyright (c) 2023-2026 Fox. Licensed under COI-Open 1.0; see LICENSE.
 // https://www.captain-of-industry.com/modding-policy
 
@@ -8,7 +8,7 @@ using System.IO;
 using System.Net.Sockets;
 using System.Threading;
 
-namespace CaptainParty.Protocol
+namespace HarbourParty.Protocol
 {
     /// <summary>
     /// One TCP connection to one peer, with a background reader.
@@ -91,7 +91,7 @@ namespace CaptainParty.Protocol
             m_readThread = new Thread(readLoop)
             {
                 IsBackground = true,
-                Name = $"CaptainParty read {RemoteEndPoint}"
+                Name = $"HarbourParty read {RemoteEndPoint}"
             };
 
             m_readThread.Start();

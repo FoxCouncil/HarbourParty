@@ -1,9 +1,9 @@
-// Captain Party - a Captain of Industry mod.
+// Harbour Party - a Captain of Industry mod.
 // Copyright (c) 2023-2026 Fox. Licensed under COI-Open 1.0; see LICENSE.
 // https://www.captain-of-industry.com/modding-policy
 
 using System;
-using CaptainParty.Sync;
+using HarbourParty.Sync;
 using Mafi;
 using Mafi.Core;
 using Mafi.Core.GameLoop;
@@ -19,7 +19,7 @@ using Mafi.Unity.UiToolkit;
 using Mafi.Unity.UiToolkit.Library;
 using UnityEngine;
 
-namespace CaptainParty.Ui
+namespace HarbourParty.Ui
 {
     /// <summary>
     /// The "Trade with Friends" window and its toolbar button.
@@ -37,7 +37,7 @@ namespace CaptainParty.Ui
         private const KeyCode TOGGLE_KEY = KeyCode.F4;
 
         /// <summary>Our wheel, shipped in the mod's asset bundle.</summary>
-        private const string ICON_PATH = "Assets/CaptainParty/Wheel.png";
+        private const string ICON_PATH = "Assets/HarbourParty/Wheel.png";
 
         /// <summary>Stock icon if the bundle is missing, so the button still works.</summary>
         private const string FALLBACK_ICON_PATH = "Assets/Unity/UserInterface/Toolbar/CargoShip.svg";
@@ -90,7 +90,7 @@ namespace CaptainParty.Ui
         {
             if (toolbar == null)
             {
-                Log.Warning("CaptainParty: no toolbar, the Trade with Friends button cannot be added.");
+                Log.Warning("HarbourParty: no toolbar, the Trade with Friends button cannot be added.");
 
                 return;
             }
@@ -106,11 +106,11 @@ namespace CaptainParty.Ui
                     TOOLBAR_ORDER,
                     _ => KeyBindings.FromKey(KbCategory.Tools, ShortcutMode.Game, TOGGLE_KEY));
 
-                Log.Info($"CaptainParty: added the Trade with Friends toolbar button ({TOGGLE_KEY}).");
+                Log.Info($"HarbourParty: added the Trade with Friends toolbar button ({TOGGLE_KEY}).");
             }
             catch (Exception ex)
             {
-                Log.Warning($"CaptainParty: could not add the toolbar button ({ex.GetType().Name}: {ex.Message}).");
+                Log.Warning($"HarbourParty: could not add the toolbar button ({ex.GetType().Name}: {ex.Message}).");
             }
         }
 

@@ -1,13 +1,13 @@
-// Captain Party - a Captain of Industry mod.
+// Harbour Party - a Captain of Industry mod.
 // Copyright (c) 2023-2026 Fox. Licensed under COI-Open 1.0; see LICENSE.
 // https://www.captain-of-industry.com/modding-policy
 
 using System;
 using System.Collections.Generic;
 using System.Threading;
-using CaptainParty.Protocol;
+using HarbourParty.Protocol;
 
-namespace CaptainParty.TestPeer
+namespace HarbourParty.TestPeer
 {
     /// <summary>
     /// A stand-in party member: speaks the protocol, but has no simulation behind it.
@@ -85,7 +85,7 @@ namespace CaptainParty.TestPeer
             discovery.SetAdvertising(true);
 
             Console.WriteLine($"'{options.Name}' listening on {session.BoundPort}, announcing on the local network.");
-            Console.WriteLine($"Waiting for a Captain Party with game '{options.GameVersion}' and mods '{options.ModSetFingerprint}'.");
+            Console.WriteLine($"Waiting for a Harbour Party with game '{options.GameVersion}' and mods '{options.ModSetFingerprint}'.");
 
             var cancelled = false;
 
@@ -298,7 +298,7 @@ namespace CaptainParty.TestPeer
 
         private static void printUsage()
         {
-            Console.WriteLine("CaptainParty test peer");
+            Console.WriteLine("HarbourParty test peer");
             Console.WriteLine();
             Console.WriteLine("  --host [port]              Listen for a peer.");
             Console.WriteLine("  --join <address> [port]    Connect to a host.");

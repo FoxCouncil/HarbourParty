@@ -1,4 +1,4 @@
-// Captain Party - a Captain of Industry mod.
+// Harbour Party - a Captain of Industry mod.
 // Copyright (c) 2023-2026 Fox. Licensed under COI-Open 1.0; see LICENSE.
 // https://www.captain-of-industry.com/modding-policy
 
@@ -8,7 +8,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Threading;
 
-namespace CaptainParty.Protocol
+namespace HarbourParty.Protocol
 {
     /// <summary>
     /// A party seen on the local network.
@@ -128,13 +128,13 @@ namespace CaptainParty.Protocol
                 m_listenThread = new Thread(listenLoop)
                 {
                     IsBackground = true,
-                    Name = "CaptainParty discovery listen"
+                    Name = "HarbourParty discovery listen"
                 };
 
                 m_beaconThread = new Thread(beaconLoop)
                 {
                     IsBackground = true,
-                    Name = "CaptainParty discovery beacon"
+                    Name = "HarbourParty discovery beacon"
                 };
 
                 m_listenThread.Start();

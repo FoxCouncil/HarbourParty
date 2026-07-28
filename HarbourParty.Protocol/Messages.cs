@@ -1,11 +1,11 @@
-// Captain Party - a Captain of Industry mod.
+// Harbour Party - a Captain of Industry mod.
 // Copyright (c) 2023-2026 Fox. Licensed under COI-Open 1.0; see LICENSE.
 // https://www.captain-of-industry.com/modding-policy
 
 using System;
 using System.Collections.Generic;
 
-namespace CaptainParty.Protocol
+namespace HarbourParty.Protocol
 {
     public enum MessageType : byte
     {

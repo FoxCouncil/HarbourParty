@@ -1,24 +1,24 @@
 {
-	"id": "captain-party",
+	"id": "harbour-party",
 	"version": "1.0.0",
-	"display_name": "Captain Party",
+	"display_name": "Harbour Party",
 	"description_short": "Trade goods with friends playing their own worlds on your local network.",
-	"description_long": "Everyone plays their own island. Captain Party lets you send each other goods.\n\nRun it on the same local network and you find each other automatically - no addresses, no lobbies, no accounts. Each captain lists what they need, everyone sees those lists, and you ship goods across with one click.\n\nHow it works, plainly:\n- Opens a TCP socket on port 27960 and broadcasts UDP on 27961, both on your local network only\n- Nothing leaves your LAN: no servers, no telemetry, no accounts\n- Peers exchange only product ids and amounts\n- All captains must run the same game version and the same version of this mod\n\nRequires the Trade dock research. Goods held in a shipyard cannot be sent - the game provides no way to take them back out again.",
+	"description_long": "Everyone plays their own island. Harbour Party lets you send each other goods.\n\nRun it on the same local network and you find each other automatically - no addresses, no lobbies, no accounts. Each captain lists what they need, everyone sees those lists, and you ship goods across with one click.\n\nHow it works, plainly:\n- Opens a TCP socket on port 27960 and broadcasts UDP on 27961, both on your local network only\n- Nothing leaves your LAN: no servers, no telemetry, no accounts\n- Peers exchange only product ids and amounts\n- All captains must run the same game version and the same version of this mod\n\nRequires the Trade dock research. Goods held in a shipyard cannot be sent - the game provides no way to take them back out again.",
 	"authors": [
 		"Fox"
 	],
 	"min_game_version": "0.8.6",
 	"max_verified_game_version": "0.8.6a",
 	"links": [
-		"https://github.com/FoxCouncil/CaptainParty"
+		"https://github.com/FoxCouncil/HarbourParty"
 	],
 	"primary_dlls": [
-		"CaptainParty.Protocol.dll",
-		"CaptainParty.dll"
+		"HarbourParty.Protocol.dll",
+		"HarbourParty.dll"
 	],
 	"non_locking_dll_load": true,
 	"can_add_to_saved_game": true,
 	"can_remove_from_saved_game": true,
-	"primary_mod_class_name": "CaptainPartyMod",
+	"primary_mod_class_name": "HarbourPartyMod",
 	"license": "COI-Open 1.0"
 }
