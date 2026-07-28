@@ -104,11 +104,6 @@ namespace CaptainParty.Protocol
 
         public string PeerName;
 
-        /// <summary>
-        /// Turn the joining peer should start scheduling its own commands into. The host picks this far enough
-        /// ahead that the client's first batch cannot arrive already late.
-        /// </summary>
-        public int StartTurn;
 
         public byte[] Serialize()
         {
@@ -120,7 +115,6 @@ namespace CaptainParty.Protocol
             writer.WriteInt32(AssignedPeerId);
             writer.WriteString(PeerGuid);
             writer.WriteString(PeerName);
-            writer.WriteInt32(StartTurn);
 
             return writer.ToArray();
         }
@@ -133,8 +127,7 @@ namespace CaptainParty.Protocol
                 RejectReason = reader.ReadString(),
                 AssignedPeerId = reader.ReadInt32(),
                 PeerGuid = reader.ReadString(),
-                PeerName = reader.ReadString(),
-                StartTurn = reader.ReadInt32()
+                PeerName = reader.ReadString()
             };
         }
     }

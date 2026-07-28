@@ -6,13 +6,6 @@ using System.Threading;
 
 namespace CaptainParty.Protocol
 {
-    public enum SessionRole
-    {
-        None,
-        Host,
-        Client
-    }
-
     public enum SessionState
     {
         Idle,
@@ -116,14 +109,10 @@ namespace CaptainParty.Protocol
         /// <summary>Identity of this run. Ties the TCP handshake back to the discovery beacon.</summary>
         public string LocalPeerGuid { get; set; } = Guid.NewGuid().ToString("N");
 
-        public SessionRole Role { get; private set; } = SessionRole.None;
-
         public SessionState State { get; private set; } = SessionState.Idle;
 
         public string StatusMessage { get; private set; } = "Not connected";
 
-        /// <summary>Our own id. The host is always 0; clients are assigned during the handshake.</summary>
-        public int LocalPeerId { get; private set; }
 
         public string LocalPeerName { get; set; } = Environment.MachineName;
 
@@ -132,16 +121,6 @@ namespace CaptainParty.Protocol
 
         public string ModSetFingerprint { get; set; } = string.Empty;
 
-        public int PeerCount
-        {
-            get
-            {
-                lock (m_lock)
-                {
-                    return m_peers.Count;
-                }
-            }
-        }
 
         /// <summary>Connected captains, identified by guid and labelled by name.</summary>
         public IReadOnlyList<CaptainInfo> Captains
@@ -554,7 +533,6 @@ namespace CaptainParty.Protocol
                 AssignedPeerId = peer.PeerId,
                 PeerGuid = LocalPeerGuid,
                 PeerName = LocalPeerName,
-                StartTurn = 0
             }.Serialize());
 
             State = SessionState.Connected;
@@ -716,7 +694,6 @@ namespace CaptainParty.Protocol
             }
 
             m_listener = null;
-            Role = SessionRole.None;
             State = SessionState.Idle;
             StatusMessage = "Not connected";
         }
