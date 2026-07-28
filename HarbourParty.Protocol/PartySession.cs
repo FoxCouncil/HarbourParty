@@ -564,14 +564,17 @@ namespace HarbourParty.Protocol
                 return $"protocol version {hello.ProtocolVersion} does not match host's {ProtocolConstants.PROTOCOL_VERSION}";
             }
 
-            if (!string.IsNullOrEmpty(GameVersion) && !string.IsNullOrEmpty(hello.GameVersion) && hello.GameVersion != GameVersion)
+            // Compared outright, including when a side sends nothing. Skipping the check on an empty string let
+            // any peer opt out of validation just by omitting the field, which made the check advisory rather
+            // than enforced.
+            if (hello.GameVersion != GameVersion)
             {
                 return $"game version '{hello.GameVersion}' does not match host's '{GameVersion}'";
             }
 
-            if (!string.IsNullOrEmpty(ModSetFingerprint) && !string.IsNullOrEmpty(hello.ModSetFingerprint) && hello.ModSetFingerprint != ModSetFingerprint)
+            if (hello.ModSetFingerprint != ModSetFingerprint)
             {
-                return "active mod set does not match the host's";
+                return $"mod '{hello.ModSetFingerprint}' does not match host's '{ModSetFingerprint}'";
             }
 
             return null;

@@ -319,8 +319,15 @@ namespace HarbourParty.TestPeer
         public string Host = "127.0.0.1";
         public int Port = ProtocolConstants.DEFAULT_PORT;
         public string Name = "TestPeer";
-        public string GameVersion = string.Empty;
-        public string ModSetFingerprint = string.Empty;
+        /// <summary>
+        /// Defaults matching a stock install, so the peer pairs with no arguments.
+        /// </summary>
+        /// <remarks>
+        /// These used to be empty, which got the peer in only because validation skipped empty fields. That hole
+        /// is closed, so the peer now states what it is. Override with --game-version when the game updates.
+        /// </remarks>
+        public string GameVersion = "0.8.6a";
+        public string ModSetFingerprint = "harbour-party";
 
         /// <summary>Product ids this peer advertises as needs, so the other side has something to fulfil.</summary>
         public List<string> Wants = new List<string>();

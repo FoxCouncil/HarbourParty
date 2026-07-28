@@ -28,23 +28,13 @@ namespace HarbourParty.Protocol
         /// Whether this party can actually be played with.
         /// </summary>
         /// <remarks>
-        /// An empty fingerprint on either side means "no constraint", which is how the handshake already treats
-        /// it. Discovery demanding an exact match was stricter than the handshake, so a peer that would have been
-        /// accepted on connect was filtered out before anyone could try.
+        /// Exactly the rule the handshake applies, deliberately kept in step. When the two disagree the player
+        /// gets the worst kind of error: a partner listed as available who refuses the connection, or one that
+        /// would have been accepted but was hidden before anyone could try.
         /// </remarks>
         public bool IsCompatible(string gameVersion, string modSetFingerprint)
         {
-            if (GameVersion != gameVersion)
-            {
-                return false;
-            }
-
-            if (string.IsNullOrEmpty(ModSetFingerprint) || string.IsNullOrEmpty(modSetFingerprint))
-            {
-                return true;
-            }
-
-            return ModSetFingerprint == modSetFingerprint;
+            return GameVersion == gameVersion && ModSetFingerprint == modSetFingerprint;
         }
 
         public string Describe(string localGameVersion, string localModSet)

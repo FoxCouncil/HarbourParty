@@ -195,14 +195,20 @@ namespace HarbourParty
         /// Identity two captains must share to trade.
         /// </summary>
         /// <remarks>
-        /// Only this mod's version, deliberately. Requiring identical mod lists meant one player owning the
-        /// Supporter DLC could never pair with one who did not - they simply never appeared to each other, with
-        /// no error. Trading exchanges product ids, so what matters is that both sides speak the same version of
-        /// this mod, not that their whole install matches.
+        /// This mod's id and nothing else, deliberately.
+        ///
+        /// Requiring identical mod lists meant one player owning the Supporter DLC could never pair with one who
+        /// did not - they simply never appeared to each other, with no error.
+        ///
+        /// The mod's own version is left out too. Compatibility here means "both sides speak the same wire
+        /// format", and <see cref="ProtocolConstants.PROTOCOL_VERSION"/> already says that precisely. Folding the
+        /// release version in as well made every release fragment the players: a build that only moved a button
+        /// would stop two friends trading, for no reason either of them could see. The protocol version is what
+        /// gets bumped when the wire actually changes.
         /// </remarks>
         private string buildModSetFingerprint(DependencyResolver resolver)
         {
-            return $"{Manifest.Id}@{Manifest.Version}";
+            return Manifest.Id;
         }
 
         public void MigrateJsonConfig(VersionSlim savedVersion, Dict<string, object> savedValues)
