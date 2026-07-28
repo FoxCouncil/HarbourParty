@@ -407,6 +407,10 @@ namespace HarbourParty.Protocol
             peer.Dispose();
             m_peers.RemoveAt(index);
 
+            // Their requests leave with them. Keeping the entry meant a captain who had quit still appeared to be
+            // asking for goods: the list showed needs nobody was waiting for, and any attempt to ship against one
+            // failed against a peer guid that no longer resolved.
+            m_partnerRequests.Remove(peer.PeerGuid ?? peer.RemoteEndPoint);
         }
 
         private void handleMessage(PeerLink peer, object message)

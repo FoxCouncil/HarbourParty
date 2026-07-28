@@ -71,8 +71,21 @@ namespace HarbourParty.Sync
         /// <summary>Most recent trade activity, newest first, for showing in the trade tab.</summary>
         public IReadOnlyList<TradeLogEntry> RecentActivity => m_log;
 
+        /// <summary>
+        /// Empties the trade log. The log is per-session and never written to disk, so this is the only
+        /// housekeeping it needs.
+        /// </summary>
+        public void ClearActivity()
+        {
+            m_log.Clear();
+        }
+
         /// <summary>What this captain is asking partners for, keyed by product id.</summary>
-        private readonly Dictionary<string, int> m_ourRequests = new Dictionary<string, int>();
+        /// <summary>
+        /// Product ids this captain wants. A set, not a map: a need is a yes-or-no wish for a product, with no
+        /// amount attached, and the quantity that used to sit here was never set to anything but zero.
+        /// </summary>
+        private readonly HashSet<string> m_ourRequests = new HashSet<string>();
 
         public WorldGoods Goods { get; }
 
@@ -98,6 +111,12 @@ namespace HarbourParty.Sync
             gameLoop.InputUpdate.AddNonSaveable(this, onInputUpdate);
 
             loadNeeds();
+
+            // Announce them straight away. Restoring the list only put it on our own screen: partners learn what
+            // we want from a Requests message, and one is sent on connect only if we have already published. A
+            // need loaded from a save therefore stayed invisible to everyone until the player happened to edit
+            // the list, so a request that survived a restart could never be fulfilled.
+            publishRequests();
 
             Start();
         }
@@ -340,7 +359,7 @@ namespace HarbourParty.Sync
                 return;
             }
 
-            m_ourRequests[product.Id.Value] = 0;
+            m_ourRequests.Add(product.Id.Value);
 
             saveNeeds();
             publishRequests();
@@ -355,7 +374,7 @@ namespace HarbourParty.Sync
             }
         }
 
-        public IReadOnlyDictionary<string, int> OurRequests => m_ourRequests;
+        public IReadOnlyCollection<string> OurRequests => m_ourRequests;
 
         public IReadOnlyList<PartnerRequests> PartnerRequests => m_session.GetPartnerRequests();
 
@@ -403,7 +422,7 @@ namespace HarbourParty.Sync
         {
             try
             {
-                File.WriteAllLines(needsFilePath, new List<string>(m_ourRequests.Keys));
+                File.WriteAllLines(needsFilePath, new List<string>(m_ourRequests));
             }
             catch (Exception ex)
             {
@@ -428,7 +447,7 @@ namespace HarbourParty.Sync
                     // silently dropping the line would lose the request without saying so.
                     if (productId.Length > 0)
                     {
-                        m_ourRequests[productId] = 0;
+                        m_ourRequests.Add(productId);
                     }
                 }
 
@@ -444,9 +463,9 @@ namespace HarbourParty.Sync
         {
             var message = new RequestsMessage { CaptainName = m_session.LocalPeerName };
 
-            foreach (var entry in m_ourRequests)
+            foreach (var productId in m_ourRequests)
             {
-                message.Lines.Add(new RequestLine { ProductId = entry.Key, Quantity = entry.Value });
+                message.Lines.Add(new RequestLine { ProductId = productId });
             }
 
             m_session.PublishRequests(message);
