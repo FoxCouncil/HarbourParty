@@ -276,7 +276,7 @@ namespace CaptainParty.Ui
                     continue;
                 }
 
-                m_partnerRequestsList.Add(new Title(partner.CaptainName.AsLoc()));
+                m_partnerRequestsList.Add(new Title(shorten(partner.CaptainName, 22).AsLoc()));
 
                 if (partner.Lines.Count == 0)
                 {
@@ -465,8 +465,9 @@ namespace CaptainParty.Ui
             divider.Width(Percent.Hundred);
             divider.Height(1.px());
 
-            var label = new Label(name.AsLoc());
+            var label = new Label(shorten(name, 12).AsLoc());
             label.TinyFontSize();
+            label.Tooltip(name.AsLoc(), false, false, false);
 
             var radio = new Radio();
             radio.OnSelected(onPicked);
@@ -587,13 +588,30 @@ namespace CaptainParty.Ui
             // A read-only field rather than a label: it gives the name the same inset box the game uses for
             // values, and stays selectable without being editable.
             var who = new TextField();
-            who.Text(entry.Other ?? "");
+            who.Text(shorten(entry.Other, 18));
             who.Readonly(true);
             who.FlexGrow(1, Percent.Zero);
 
             row.Add(who);
 
             return row;
+        }
+
+        /// <summary>
+        /// Shortens a captain's name to fit the space it is given.
+        /// </summary>
+        /// <remarks>
+        /// Steam personas can be far longer than the card or ledger row allows, and an over-long one pushed the
+        /// layout around. Cut with an ellipsis rather than wrapping, so every row keeps the same height.
+        /// </remarks>
+        private static string shorten(string name, int maxChars)
+        {
+            if (string.IsNullOrEmpty(name) || name.Length <= maxChars)
+            {
+                return name ?? string.Empty;
+            }
+
+            return name.Substring(0, Math.Max(maxChars - 1, 1)).TrimEnd() + "…";
         }
 
         private UiComponent emptyNote(string text)
