@@ -36,20 +36,6 @@ namespace CaptainParty.Sync
         /// <summary>How many ledger lines to keep. The log panel is a fixed height, so older lines just scroll.</summary>
         private const int MAX_LOG_ENTRIES = 30;
 
-        /// <summary>
-        /// How long after a shipment before anything else can be sent.
-        /// </summary>
-        /// <remarks>
-        /// Delivery itself is instant - the trading dock already works that way for quick trades, so there is no
-        /// reason to invent a voyage. The limit is restocking: the dock needs time to load the next shipment.
-        /// Flat rather than scaled by amount, because the wait is about the dock being busy, not about how heavy
-        /// the crate was.
-        /// </remarks>
-        private static readonly TimeSpan RESTOCK_TIME = TimeSpan.FromSeconds(30);
-
-        /// <summary>When the dock is free to load again.</summary>
-        private DateTime m_readyToSendUtc = DateTime.MinValue;
-
         private readonly PartySession m_session = new PartySession();
         private readonly LanDiscovery m_discovery = new LanDiscovery();
         private readonly ProtosDb m_protosDb;
@@ -216,15 +202,6 @@ namespace CaptainParty.Sync
                 return "No captain to trade with.";
             }
 
-            var restocking = RestockRemaining();
-
-            if (restocking > TimeSpan.Zero)
-            {
-                // Checked before withdrawing: taking goods out of storage and then refusing would quietly
-                // destroy them.
-                return $"Dock is restocking, {Math.Max((int)restocking.TotalSeconds, 1)}s left.";
-            }
-
             var withdrawn = Goods.Withdraw(product, quantity);
 
             if (withdrawn <= 0)
@@ -241,21 +218,11 @@ namespace CaptainParty.Sync
                 SenderName = m_session.LocalPeerName
             });
 
-            m_readyToSendUtc = DateTime.UtcNow + RESTOCK_TIME;
-
             var message = $"Sent {withdrawn} {product.Strings.Name.TranslatedString}";
 
             note(product, -withdrawn, describePartners());
 
             return message;
-        }
-
-        /// <summary>How long until the dock can load again, or zero when ready.</summary>
-        public TimeSpan RestockRemaining()
-        {
-            var left = m_readyToSendUtc - DateTime.UtcNow;
-
-            return left > TimeSpan.Zero ? left : TimeSpan.Zero;
         }
 
         private void drainInboundTrades()

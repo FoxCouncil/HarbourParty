@@ -249,11 +249,7 @@ namespace CaptainParty.Ui
             // Whole seconds of remaining cooldown are part of the fingerprint, so the Send button redraws once
             // per second while restocking and then stops. Without this the countdown froze at whatever it showed
             // when the row was built.
-            // Rounded up, not truncated. Truncating meant the last fractional second also read as 0, so the
-            // fingerprint stopped changing while the button still said "0s" and it never flipped back to Send.
-            var restockSeconds = (int)Math.Ceiling(m_service.RestockRemaining().TotalSeconds);
-
-            var signature = describePartnerSignature(partners) + "/" + m_selectedCaptainGuid + "/" + restockSeconds;
+            var signature = describePartnerSignature(partners) + "/" + m_selectedCaptainGuid;
 
             if (signature == m_lastPartnerRequests)
             {
@@ -318,14 +314,7 @@ namespace CaptainParty.Ui
                         ? "Unknown product.".AsLoc()
                         : $"Send {captured.Strings.Name.TranslatedString} to this captain.".AsLoc();
 
-                    var restocking = m_service.RestockRemaining();
-                    var waiting = restocking > TimeSpan.Zero;
-
-                    // Red while the dock reloads, gold when it can actually ship.
-                    var send = new ButtonText(
-                        waiting ? Button.Danger : Button.Primary,
-                        (waiting ? $"{(int)Math.Ceiling(restocking.TotalSeconds)}s" : "Send").AsLoc(),
-                        () =>
+                    var send = new ButtonText(Button.Primary, "Send".AsLoc(), () =>
                     {
                         if (captured == null)
                         {
