@@ -1,3 +1,24 @@
+Captain Party — licence scope
+=============================
+
+This licence covers only the original work of the mod's authors: the source code in
+this repository, the compiled CaptainParty and CaptainParty.Protocol assemblies, and
+the original artwork shipped in the mod's asset bundle.
+
+It does NOT cover, and grants no rights in, any intellectual property of MaFi Games
+s.r.o., including Captain of Industry, its game code, assemblies, assets, or any
+material derived from them. Those remain the property of MaFi Games and are governed
+by the Captain of Industry modding policy:
+
+    https://www.captain-of-industry.com/modding-policy
+
+This mod redistributes no game files. It is built against the game's assemblies but
+ships none of them, and must be used with a legitimately obtained copy of the game.
+
+The MIT terms below apply solely to the original work described above.
+
+--------------------------------------------------------------------------------
+
 MIT License
 
 Copyright (c) 2023 Fox
