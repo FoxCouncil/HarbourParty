@@ -101,7 +101,8 @@ namespace CaptainParty
                     new WorldGoods(m_resolver.Resolve<IEntitiesManager>(), m_resolver.Resolve<TradeDockManager>()),
                     m_gameLoop,
                     GameVersion.FULL_VERSION,
-                    buildModSetFingerprint(m_resolver));
+                    buildModSetFingerprint(m_resolver),
+                    buildSaveKey(m_resolver));
 
                 tryCreateUi(m_resolver, m_gameLoop);
             }
@@ -163,40 +164,41 @@ namespace CaptainParty
         }
 
         /// <summary>
-        /// Identifies the active mod set so mismatched peers are rejected at the handshake instead of desyncing
-        /// later. Only this mod's identity for now; it must grow to cover every loaded mod before the check is
-        /// actually trustworthy.
+        /// A stable key for the current playthrough, used to keep needs lists apart.
         /// </summary>
-        private string buildModSetFingerprint(DependencyResolver resolver)
+        /// <remarks>
+        /// The save name alone is not unique - two saves can share one - so the world's master random seed is
+        /// mixed in, which is fixed for a playthrough and differs between them.
+        /// </remarks>
+        private string buildSaveKey(DependencyResolver resolver)
         {
-            var ids = new List<string>();
-
             try
             {
-                foreach (var loaded in ModsLoader.LoadedAndFailedMods)
-                {
-                    var manifest = loaded.Manifest;
+                var name = resolver.Resolve<GameNameConfig>()?.GameName ?? "game";
+                var seed = resolver.Resolve<RandomSeedConfig>()?.MasterRandomSeed ?? "seed";
 
-                    if (manifest != null && !string.IsNullOrEmpty(manifest.Id))
-                    {
-                        ids.Add($"{manifest.Id}@{manifest.Version}");
-                    }
-                }
+                return $"{name}-{seed}";
             }
             catch (Exception ex)
             {
-                Log.Info($"CaptainParty: could not read the mod list ({ex.GetType().Name}); using this mod alone.");
+                Log.Info($"CaptainParty: could not identify the save ({ex.GetType().Name}); needs will be shared.");
+
+                return "default";
             }
+        }
 
-            if (ids.Count == 0)
-            {
-                ids.Add($"{Manifest.Id}@{Manifest.Version}");
-            }
-
-            // Sorted so two captains with the same mods agree regardless of load order.
-            ids.Sort(StringComparer.Ordinal);
-
-            return string.Join(",", ids);
+        /// <summary>
+        /// Identity two captains must share to trade.
+        /// </summary>
+        /// <remarks>
+        /// Only this mod's version, deliberately. Requiring identical mod lists meant one player owning the
+        /// Supporter DLC could never pair with one who did not - they simply never appeared to each other, with
+        /// no error. Trading exchanges product ids, so what matters is that both sides speak the same version of
+        /// this mod, not that their whole install matches.
+        /// </remarks>
+        private string buildModSetFingerprint(DependencyResolver resolver)
+        {
+            return $"{Manifest.Id}@{Manifest.Version}";
         }
 
         public void MigrateJsonConfig(VersionSlim savedVersion, Dict<string, object> savedValues)

@@ -47,6 +47,7 @@ namespace CaptainParty.Sync
         private readonly PartySession m_session = new PartySession();
         private readonly LanDiscovery m_discovery = new LanDiscovery();
         private readonly ProtosDb m_protosDb;
+        private readonly string m_saveKey;
         private readonly List<TradeLogEntry> m_log = new List<TradeLogEntry>();
 
         private int m_frameCounter;
@@ -71,10 +72,11 @@ namespace CaptainParty.Sync
 
         public WorldGoods Goods { get; }
 
-        public PartyService(ProtosDb protosDb, WorldGoods goods, IGameLoopEvents gameLoop, string gameVersion, string modSetFingerprint)
+        public PartyService(ProtosDb protosDb, WorldGoods goods, IGameLoopEvents gameLoop, string gameVersion, string modSetFingerprint, string saveKey)
         {
             m_protosDb = protosDb;
             Goods = goods;
+            m_saveKey = saveKey;
 
             GameVersion = gameVersion;
             ModSetFingerprint = modSetFingerprint;
@@ -361,14 +363,36 @@ namespace CaptainParty.Sync
         /// not world state - and putting mod data in the save file is what broke saving twice while building
         /// this, so the risk is not worth taking for a handful of product ids.
         /// </remarks>
-        private static string needsFilePath
+        private string needsFilePath
         {
             get
             {
                 var root = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+                var dir = Path.Combine(root, "Captain of Industry", "CaptainParty");
 
-                return Path.Combine(root, "Captain of Industry", "captain-party-needs.txt");
+                Directory.CreateDirectory(dir);
+
+                // Keyed per save: a shopping list belongs to one playthrough, not to every game on the machine.
+                return Path.Combine(dir, $"needs-{sanitise(m_saveKey)}.txt");
             }
+        }
+
+        /// <summary>Strips anything a file name cannot carry, since the key comes from a player-typed save name.</summary>
+        private static string sanitise(string key)
+        {
+            if (string.IsNullOrEmpty(key))
+            {
+                return "default";
+            }
+
+            var clean = new System.Text.StringBuilder();
+
+            foreach (var c in key)
+            {
+                clean.Append(char.IsLetterOrDigit(c) ? c : '_');
+            }
+
+            return clean.ToString();
         }
 
         private void saveNeeds()
