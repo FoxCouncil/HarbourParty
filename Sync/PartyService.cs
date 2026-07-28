@@ -148,7 +148,7 @@ namespace CaptainParty.Sync
             }
             else
             {
-                Log.Info($"CaptainParty: listening on port {m_session.BoundPort}, looking for other captains.");
+                Log.Info($"CaptainParty: listening on port {m_session.BoundPort} as '{m_session.LocalPeerName}'; mod set is '{ModSetFingerprint}'.");
             }
         }
 
