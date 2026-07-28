@@ -306,7 +306,7 @@ namespace CaptainParty.Ui
                     haveDisplay.MinDigits(3);
                     haveDisplay.Large();
                     haveDisplay.SetValue(availableNow.ToString().AsLoc());
-                    haveDisplay.Tooltip($"You have {availableNow} in storage.".AsLoc(), false, false, false);
+                    haveDisplay.Tooltip($"You can send {availableNow}. Goods sitting in a shipyard are not counted - the game provides no way to take them back out, so move them to a storage or the trading dock first.".AsLoc(), false, false, false);
 
                     amountField.Tooltip("How much to send. You cannot offer more than you have.".AsLoc(), false, false, false);
 

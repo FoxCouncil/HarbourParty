@@ -140,7 +140,15 @@ namespace CaptainParty.Sync
             return quantity - remaining;
         }
 
-        /// <summary>How much of a product this captain currently has, for showing against a partner's request.</summary>
+        /// <summary>
+        /// How much of a product can actually be sent right now.
+        /// </summary>
+        /// <remarks>
+        /// Deliberately excludes shipyards. They hold cargo, but every route into them is write-only -
+        /// <c>IOverflowProductsStorage</c> exposes only StoreProduct and their buffers are
+        /// <c>IProductBufferReadOnly</c> - so nothing can take goods back out. Counting them would make this
+        /// number promise goods the send cannot deliver, which is worse than reading low.
+        /// </remarks>
         public int CountAvailable(ProductProto product)
         {
             var total = 0;
@@ -151,7 +159,6 @@ namespace CaptainParty.Sync
                 total += tradeDock.GetCargoQuantityOf(product).Value;
             }
 
-            total += countInShipyards(product);
 
             foreach (var storage in storagesHolding(product))
             {
@@ -188,7 +195,7 @@ namespace CaptainParty.Sync
         /// peeked and summed. Counted because a player looking at their stock counts it, and a total that ignored
         /// it read as wrong.
         /// </remarks>
-        private int countInShipyards(ProductProto product)
+        private int countInShipyardsUnsendable(ProductProto product)
         {
             var total = 0;
             var cache = new Lyst<ProductQuantity>();
