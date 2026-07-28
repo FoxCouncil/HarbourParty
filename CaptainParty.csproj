@@ -12,7 +12,7 @@
       This project sits at the repository root, so its default **/*.cs glob would otherwise swallow the sibling
       projects' sources and their generated obj/ files (which produces duplicate-assembly-attribute errors).
     -->
-    <DefaultItemExcludes>$(DefaultItemExcludes);CaptainParty.Protocol\**;CaptainParty.TestPeer\**</DefaultItemExcludes>
+    <DefaultItemExcludes>$(DefaultItemExcludes);CaptainParty.Protocol\**;CaptainParty.TestPeer\**;UnityAssets\**</DefaultItemExcludes>
   </PropertyGroup>
 
   <!--
@@ -168,7 +168,13 @@
       <DeployFile Include="Thumbnail.png" Condition="Exists('Thumbnail.png')" />
     </ItemGroup>
 
+    <ItemGroup>
+      <!-- The game auto-registers an AssetBundles folder for every mod, so custom art ships here. -->
+      <BundleFile Include="AssetBundles\**\*" />
+    </ItemGroup>
+
     <MakeDir Directories="$(CoiModDeployDir)" />
+    <Copy SourceFiles="@(BundleFile)" DestinationFolder="$(CoiModDeployDir)\AssetBundles" Condition="'@(BundleFile)' != ''" />
     <Copy SourceFiles="@(DeployFile)" DestinationFolder="$(CoiModDeployDir)" />
     <Message Importance="high" Text="CaptainParty deployed to $(CoiModDeployDir)" />
   </Target>

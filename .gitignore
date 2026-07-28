@@ -396,3 +396,9 @@ FodyWeavers.xsd
 
 # JetBrains Rider
 *.sln.iml
+
+# Unity bundle project scratch
+UnityAssets/Library/
+UnityAssets/Temp/
+UnityAssets/Logs/
+UnityAssets/obj/

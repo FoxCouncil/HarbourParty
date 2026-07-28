@@ -54,8 +54,11 @@ namespace CaptainParty.Ui
         /// </remarks>
         private static string registerOwnAssets(AssetsDb assetsDb, string modRootPath)
         {
-            // The game's own cargo ship icon: already a tinted toolbar mark, reads correctly at button size, and
-            // is distinct from the Trade icon sitting next to us. A mod-supplied Icon.png overrides it.
+            // Our own wheel, shipped in the mod's asset bundle. Bundles are the only way to add a genuinely new
+            // asset: the game resolves every icon path through one, and a loose file is never consulted.
+            const string ownIconPath = "Assets/CaptainParty/Wheel.png";
+
+            // Stock icon if the bundle is missing, so a build without art still shows a usable button.
             const string fallback = "Assets/Unity/UserInterface/Toolbar/CargoShip.svg";
 
             if (assetsDb == null || string.IsNullOrEmpty(modRootPath))
@@ -65,16 +68,7 @@ namespace CaptainParty.Ui
 
             try
             {
-                var loader = new ModAssetLoader(modRootPath);
-                var ownIcon = ModAssetLoader.PREFIX + "Icon.png";
-
-                assetsDb.SetAlternativeAssetLoader(loader);
-
-                // Left registered for future use, but the toolbar icon stays on a stock asset: the custom path
-                // has never once rendered, and a working button matters more than a bespoke mark.
-                loader.ContainsAsset(ownIcon);
-
-                return fallback;
+                return assetsDb.ContainsAsset(ownIconPath) ? ownIconPath : fallback;
             }
             catch (Exception ex)
             {
