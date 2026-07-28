@@ -78,8 +78,14 @@ namespace HarbourParty.Protocol
     {
         public const int DISCOVERY_PORT = 27961;
 
-        /// <summary>Identifies our beacons so unrelated broadcast traffic on this port is ignored.</summary>
-        private const uint MAGIC = 0x43503031;
+        /// <summary>
+        /// Identifies our beacons so unrelated broadcast traffic on this port is ignored.
+        /// </summary>
+        /// <remarks>
+        /// ASCII "HP01". Changing it makes older builds invisible to this one rather than letting them half-parse
+        /// a beacon, which is the right outcome when the wire format is not guaranteed compatible.
+        /// </remarks>
+        private const uint MAGIC = 0x48503031;
 
         private static readonly TimeSpan BEACON_INTERVAL = TimeSpan.FromSeconds(1);
 
