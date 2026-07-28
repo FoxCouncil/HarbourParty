@@ -38,6 +38,9 @@
 
     <!-- The game requires the mod directory name to equal the mod id, so this MUST match "id" in manifest.json. -->
     <CoiModId>captain-party</CoiModId>
+
+    <!-- Names the packaged zip. Keep in step with "version" in manifest.json. -->
+    <ModVersion>0.1.0</ModVersion>
     <CoiModDeployDir>$(CoiModsDir)\$(CoiModId)</CoiModDeployDir>
   </PropertyGroup>
 
@@ -177,6 +180,34 @@
     <Copy SourceFiles="@(BundleFile)" DestinationFolder="$(CoiModDeployDir)\AssetBundles" Condition="'@(BundleFile)' != ''" />
     <Copy SourceFiles="@(DeployFile)" DestinationFolder="$(CoiModDeployDir)" />
     <Message Importance="high" Text="CaptainParty deployed to $(CoiModDeployDir)" />
+  </Target>
+
+  <!--
+    Produces a zip to hand to another player. The files sit inside a captain-party folder in the archive, so
+    unpacking into the mods directory yields a directory named after the mod id, which the game requires.
+  -->
+  <Target Name="Package" AfterTargets="Build" Condition="'$(Package)' == 'true'">
+    <PropertyGroup>
+      <StageDir>$(MSBuildProjectDirectory)\artifacts\stage\$(CoiModId)</StageDir>
+      <ZipPath>$(MSBuildProjectDirectory)\artifacts\$(CoiModId)-v$(ModVersion).zip</ZipPath>
+    </PropertyGroup>
+
+    <ItemGroup>
+      <PackFile Include="$(TargetDir)*.dll" />
+      <PackFile Include="manifest.json" />
+      <PackFile Include="Thumbnail.png" Condition="Exists('Thumbnail.png')" />
+      <PackBundle Include="AssetBundles\**\*" />
+    </ItemGroup>
+
+    <RemoveDir Directories="$(MSBuildProjectDirectory)\artifacts\stage" />
+    <MakeDir Directories="$(StageDir)" />
+    <Copy SourceFiles="@(PackFile)" DestinationFolder="$(StageDir)" />
+    <Copy SourceFiles="@(PackBundle)" DestinationFolder="$(StageDir)\AssetBundles" Condition="'@(PackBundle)' != ''" />
+
+    <Delete Files="$(ZipPath)" />
+    <ZipDirectory SourceDirectory="$(MSBuildProjectDirectory)\artifacts\stage" DestinationFile="$(ZipPath)" Overwrite="true" />
+
+    <Message Importance="high" Text="Packaged: $(ZipPath)" />
   </Target>
 
 </Project>

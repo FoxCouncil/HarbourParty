@@ -402,3 +402,6 @@ UnityAssets/Library/
 UnityAssets/Temp/
 UnityAssets/Logs/
 UnityAssets/obj/
+
+# packaged mod zips
+artifacts/
