@@ -110,6 +110,10 @@ namespace CaptainParty.TestPeer
             var announced = new HashSet<string>();
             var nextOfferId = 1;
 
+            // Seeded from the clock so two peers started together do not pick the same needs in lockstep.
+            var random = new Random(Environment.TickCount);
+            var nextFulfilAt = DateTime.UtcNow.AddSeconds(options.FulfilEverySeconds);
+
             while (!isCancelled())
             {
                 session.Poll();
@@ -181,6 +185,51 @@ namespace CaptainParty.TestPeer
             }
 
             Console.WriteLine($"[summary] sent {totalSent}, received {totalReceived} command payload(s).");
+        }
+
+        /// <summary>
+        /// Ships goods for one need picked at random from the partners' lists.
+        /// </summary>
+        /// <remarks>
+        /// Sent to the captain who asked for it, never broadcast: a shipment aimed at everyone would credit each
+        /// connected player for goods only one of them requested.
+        /// </remarks>
+        private static void fulfilARandomNeed(PartySession session, TestPeerOptions options, Random random, ref int nextOfferId)
+        {
+            var candidates = new List<(string PeerGuid, string CaptainName, string ProductId)>();
+
+            foreach (var partner in session.GetPartnerRequests())
+            {
+                foreach (var line in partner.Lines)
+                {
+                    candidates.Add((partner.PeerGuid, partner.CaptainName, line.ProductId));
+                }
+            }
+
+            if (candidates.Count == 0)
+            {
+                Console.WriteLine("[fulfil] nobody is asking for anything yet");
+
+                return;
+            }
+
+            var pick = candidates[random.Next(candidates.Count)];
+
+            // A believable helping-hand amount rather than a round number every time.
+            var quantity = random.Next(10, 101);
+
+            var sent = session.SendTradeOfferTo(pick.PeerGuid, new TradeOfferMessage
+            {
+                OfferId = nextOfferId++,
+                Kind = TradeKind.Product,
+                ProductId = pick.ProductId,
+                Quantity = quantity,
+                SenderName = options.Name
+            });
+
+            Console.WriteLine(sent
+                ? $"[fulfil] sent {quantity} x '{pick.ProductId}' to {pick.CaptainName}"
+                : $"[fulfil] {pick.CaptainName} is no longer connected");
         }
 
         /// <summary>
@@ -256,6 +305,7 @@ namespace CaptainParty.TestPeer
             Console.WriteLine("  --game-version <v>         Reported game version; must match the host's.");
             Console.WriteLine("  --mod-set <fingerprint>    Reported mod set; must match the host's.");
             Console.WriteLine("  --wants <a,b>              Advertise these product ids as needs.");
+            Console.WriteLine("  --fulfil <sec>             Ship goods for a random partner need every <sec> seconds.");
             Console.WriteLine("  --echo                     Send received goods straight back (single-game test).");
             Console.WriteLine("  --chatter <n>              Send a synthetic command every n turns (0 = never).");
             Console.WriteLine();
@@ -276,6 +326,9 @@ namespace CaptainParty.TestPeer
         /// <summary>Product ids this peer advertises as needs, so the other side has something to fulfil.</summary>
         public List<string> Wants = new List<string>();
         public bool Echo;
+
+        /// <summary>Seconds between unprompted shipments fulfilling a partner's need. 0 disables.</summary>
+        public int FulfilEverySeconds;
 
         public static TestPeerOptions Parse(string[] args)
         {
@@ -366,6 +419,19 @@ namespace CaptainParty.TestPeer
                                 options.Wants.Add(want.Trim());
                             }
                         }
+                    }
+                    break;
+
+                    case "--fulfil":
+                    case "--fulfill":
+                    {
+                        if (i + 1 >= args.Length || !int.TryParse(args[i + 1], out var every))
+                        {
+                            return null;
+                        }
+
+                        options.FulfilEverySeconds = every;
+                        ++i;
                     }
                     break;
 
