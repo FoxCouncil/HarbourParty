@@ -69,6 +69,15 @@ namespace HarbourParty.Ui
         /// </summary>
         private string m_lastPartnerRequests = "~unset~";
         private string m_lastActivity = "~unset~";
+
+        /// <summary>Width of a four digit readout, and of the same readout at <c>Large()</c>.</summary>
+        /// <remarks>
+        /// Fixed pixels because the box has to be one width whatever it currently shows. Starting figures - if a
+        /// four digit value crowds the edges or leaves a gap, these are the two numbers to move.
+        /// </remarks>
+        private const int DIGITS_4_PX = 44;
+
+        private const int DIGITS_4_LARGE_PX = 54;
         private string m_lastCaptains = "~unset~";
 
         /// <summary>Guid of the captain whose requests are on show. Null only when nobody is connected.</summary>
@@ -326,9 +335,12 @@ namespace HarbourParty.Ui
                     // The game's seven-segment readout, as used for loan amounts and stat panels.
                     var haveDisplay = new Display();
 
-                    // Reserve the widest figure this will ever show. At MinDigits(3) the readout resized every
-                    // time stock crossed a power of ten, so the Send buttons beside it never lined up.
-                    haveDisplay.MinDigits(5);
+                    // Pinned to four digits at both ends so the box is one fixed size. MinDigits alone did not
+                    // hold it: the readout still narrowed on a two digit value, and a column that changes width
+                    // with its contents throws the whole strip out of line.
+                    haveDisplay.MinDigits(4);
+                    haveDisplay.MinWidth(DIGITS_4_LARGE_PX.px());
+                    haveDisplay.MaxWidth(DIGITS_4_LARGE_PX.px());
                     haveDisplay.Large();
                     haveDisplay.SetValue(availableNow.ToString().AsLoc());
                     haveDisplay.Tooltip($"You can send {availableNow}.".AsLoc(), false, false, false);
@@ -598,8 +610,12 @@ namespace HarbourParty.Ui
             // coloured; the words around it stay neutral so the line does not shout.
             var amount = new Display();
 
-            // Same reservation as the stock readout, so every row in the ledger shares one column edge.
-            amount.MinDigits(5);
+            // Four digits wide, fixed at both ends. MinDigits is not enough on its own here: this readout is
+            // given a string rather than a number, so the digit reservation never applies to it at all, and the
+            // box collapsed onto whatever text it held. Pinning min and max is what keeps the ledger in column.
+            amount.MinDigits(4);
+            amount.MinWidth(DIGITS_4_PX.px());
+            amount.MaxWidth(DIGITS_4_PX.px());
             amount.SetValue($"{(incoming ? "+" : "-")}{Math.Abs(entry.Delta)}".AsLoc());
             amount.TextColor(incoming ? ColorRgba.Green : ColorRgba.Red);
 
