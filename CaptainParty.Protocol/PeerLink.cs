@@ -64,8 +64,12 @@ namespace CaptainParty.Protocol
         public void ScheduleClose(string reason, TimeSpan delay)
         {
             ClosingReason = reason;
+            IsClosing = true;
             m_closeAtUtc = DateTime.UtcNow + delay;
         }
+
+        /// <summary>Whether a deliberate close is pending, regardless of whether it carries a reason to show.</summary>
+        public bool IsClosing { get; private set; }
 
         public bool IsCloseDue => DateTime.UtcNow >= m_closeAtUtc;
 

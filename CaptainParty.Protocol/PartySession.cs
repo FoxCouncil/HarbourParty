@@ -94,6 +94,18 @@ namespace CaptainParty.Protocol
 
         private readonly HashSet<string> m_dialing = new HashSet<string>();
 
+        /// <summary>
+        /// When a peer may be dialled again after a failed or rejected attempt.
+        /// </summary>
+        /// <remarks>
+        /// A peer that already has a link rejects a second one, which faults the caller's link, which drops it,
+        /// which makes the caller dial again - a tight loop that churns sockets forever. Backing off breaks it
+        /// while still recovering if the peer really did go away.
+        /// </remarks>
+        private readonly Dictionary<string, DateTime> m_redialAfter = new Dictionary<string, DateTime>();
+
+        private static readonly TimeSpan REDIAL_BACKOFF = TimeSpan.FromSeconds(10);
+
         private TcpListener m_listener;
         private Thread m_acceptThread;
         private volatile bool m_running;
@@ -233,6 +245,11 @@ namespace CaptainParty.Protocol
                     return;
                 }
 
+                if (m_redialAfter.TryGetValue(expectedPeerGuid, out var notBefore) && DateTime.UtcNow < notBefore)
+                {
+                    return;
+                }
+
                 m_dialing.Add(expectedPeerGuid);
             }
 
@@ -282,6 +299,7 @@ namespace CaptainParty.Protocol
                 lock (m_lock)
                 {
                     m_dialing.Remove(expectedPeerGuid);
+                    m_redialAfter[expectedPeerGuid] = DateTime.UtcNow + REDIAL_BACKOFF;
                 }
             }
         }
@@ -372,11 +390,14 @@ namespace CaptainParty.Protocol
 
                     // A deliberate close carries the interesting reason, so it is reported instead of the generic
                     // "connection lost" that follows it.
-                    if (peer.ClosingReason != null)
+                    if (peer.IsClosing)
                     {
                         if (peer.IsCloseDue)
                         {
-                            StatusMessage = peer.ClosingReason;
+                            if (peer.ClosingReason != null)
+                            {
+                                StatusMessage = peer.ClosingReason;
+                            }
 
                             dropPeer(peer, i);
                         }
@@ -498,7 +519,9 @@ namespace CaptainParty.Protocol
             // will otherwise pile up connections that all get broadcast to.
             if (hasOtherPeerWithGuid(peer, hello.PeerGuid))
             {
-                peer.ScheduleClose($"Duplicate link from {hello.PeerName}", TimeSpan.FromMilliseconds(250));
+                // Silent: the caller is retrying a link we already have, and saying so every time buries the
+                // log in noise that looks like a fault when nothing is wrong.
+                peer.ScheduleClose(null, TimeSpan.FromMilliseconds(250));
 
                 return;
             }

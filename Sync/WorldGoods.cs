@@ -1,7 +1,9 @@
 using System.Collections.Generic;
+using Mafi.Collections;
 using Mafi;
 using Mafi.Core.Buildings.Storages;
 using Mafi.Core.Buildings.Cargo;
+using Mafi.Core.Buildings.Shipyard;
 using Mafi.Core.Factory.Machines;
 using Mafi.Core.Entities;
 using Mafi.Core;
@@ -149,6 +151,8 @@ namespace CaptainParty.Sync
                 total += tradeDock.GetCargoQuantityOf(product).Value;
             }
 
+            total += countInShipyards(product);
+
             foreach (var storage in storagesHolding(product))
             {
                 total += storage.CurrentQuantity.Value;
@@ -174,6 +178,36 @@ namespace CaptainParty.Sync
                     yield return storage;
                 }
             }
+        }
+
+        /// <summary>
+        /// How much of a product is sitting in shipyards.
+        /// </summary>
+        /// <remarks>
+        /// Shipyards hold cargo like any other building but expose no per-product query, so the whole manifest is
+        /// peeked and summed. Counted because a player looking at their stock counts it, and a total that ignored
+        /// it read as wrong.
+        /// </remarks>
+        private int countInShipyards(ProductProto product)
+        {
+            var total = 0;
+            var cache = new Lyst<ProductQuantity>();
+
+            foreach (var shipyard in m_entities.GetAllEntitiesOfType<Shipyard>())
+            {
+                cache.Clear();
+                shipyard.PeekAllCargo(cache);
+
+                foreach (var cargo in cache)
+                {
+                    if (cargo.Product != null && cargo.Product.Id == product.Id)
+                    {
+                        total += cargo.Quantity.Value;
+                    }
+                }
+            }
+
+            return total;
         }
 
         private IEnumerable<Storage> emptyStoragesAccepting(ProductProto product)

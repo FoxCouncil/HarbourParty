@@ -120,6 +120,13 @@ namespace CaptainParty.TestPeer
 
                 pairWithDiscovered(session, discovery, options, announced);
 
+                if (options.FulfilEverySeconds > 0 && DateTime.UtcNow >= nextFulfilAt)
+                {
+                    nextFulfilAt = DateTime.UtcNow.AddSeconds(options.FulfilEverySeconds);
+
+                    fulfilARandomNeed(session, options, random, ref nextOfferId);
+                }
+
                 if (session.StatusMessage != lastStatus)
                 {
                     lastStatus = session.StatusMessage;
