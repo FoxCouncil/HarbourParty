@@ -106,7 +106,25 @@ namespace HarbourParty.Ui
             m_root.Add(buildNeedsSection());
             m_root.Add(sectionWith("Requests".AsLoc(), "What other captains on your network are short of. Offer them anything you can spare.".AsLoc(), m_partnerRequestsList));
             m_root.Add(sectionWith("Captains Online".AsLoc(), "Other players running Harbour Party on this network. They connect automatically. Select one to see what they need.".AsLoc(), m_captainsList));
-            m_root.Add(sectionWith("Trade Log".AsLoc(), "Goods sent and received in this session.".AsLoc(), m_activityScroller));
+            // The log is deliberately per-session, so the only housekeeping it needs is a way to empty it.
+            var activityBody = new Column(2);
+            activityBody.Width(Percent.Hundred);
+            activityBody.Add(m_activityScroller);
+
+            var clearRow = new Row(0);
+            clearRow.Width(Percent.Hundred);
+
+            // A spacer that swallows the free width, pushing the button to the right edge. FlexGrow rather than a
+            // justify-content helper because FlexGrow is the idiom already working elsewhere in this file.
+            var clearSpacer = new Column(0);
+            clearSpacer.FlexGrow(1, Percent.Zero);
+
+            clearRow.Add(clearSpacer);
+            clearRow.Add(new ButtonText(Button.General, "Clear".AsLoc(), () => m_service.ClearActivity()));
+
+            activityBody.Add(clearRow);
+
+            m_root.Add(sectionWith("Trade Log".AsLoc(), "Goods sent and received in this session.".AsLoc(), activityBody));
         }
 
         /// <summary>
@@ -160,9 +178,9 @@ namespace HarbourParty.Ui
 
         private IEnumerable<ProductProto> currentNeeds()
         {
-            foreach (var entry in m_service.OurRequests)
+            foreach (var productId in m_service.OurRequests)
             {
-                var product = m_service.FindProduct(entry.Key);
+                var product = m_service.FindProduct(productId);
 
                 if (product != null)
                 {
@@ -307,7 +325,10 @@ namespace HarbourParty.Ui
 
                     // The game's seven-segment readout, as used for loan amounts and stat panels.
                     var haveDisplay = new Display();
-                    haveDisplay.MinDigits(3);
+
+                    // Reserve the widest figure this will ever show. At MinDigits(3) the readout resized every
+                    // time stock crossed a power of ten, so the Send buttons beside it never lined up.
+                    haveDisplay.MinDigits(5);
                     haveDisplay.Large();
                     haveDisplay.SetValue(availableNow.ToString().AsLoc());
                     haveDisplay.Tooltip($"You can send {availableNow}.".AsLoc(), false, false, false);
@@ -576,7 +597,9 @@ namespace HarbourParty.Ui
             // The figure in the game's seven-segment readout, coloured by direction. Only the number is
             // coloured; the words around it stay neutral so the line does not shout.
             var amount = new Display();
-            amount.MinDigits(3);
+
+            // Same reservation as the stock readout, so every row in the ledger shares one column edge.
+            amount.MinDigits(5);
             amount.SetValue($"{(incoming ? "+" : "-")}{Math.Abs(entry.Delta)}".AsLoc());
             amount.TextColor(incoming ? ColorRgba.Green : ColorRgba.Red);
 
@@ -644,7 +667,7 @@ namespace HarbourParty.Ui
                     var product = m_service.FindProduct(line.ProductId);
                     var have = product != null ? m_service.Goods.CountAvailable(product) : 0;
 
-                    parts.Add($"{partner.PeerGuid}:{line.ProductId}={line.Quantity}@{have}");
+                    parts.Add($"{partner.PeerGuid}:{line.ProductId}@{have}");
                 }
 
                 if (partner.Lines.Count == 0)
