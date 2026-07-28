@@ -26,7 +26,6 @@ namespace CaptainParty.Protocol
     public sealed class InboundTrade
     {
         public int OfferId;
-        public TradeKind Kind;
         public string ProductId;
         public int Quantity;
         public string SenderName;
@@ -466,7 +465,6 @@ namespace CaptainParty.Protocol
                     m_inboundTrades.Enqueue(new InboundTrade
                     {
                         OfferId = offer.OfferId,
-                        Kind = offer.Kind,
                         ProductId = offer.ProductId,
                         Quantity = offer.Quantity,
                         SenderName = offer.SenderName,

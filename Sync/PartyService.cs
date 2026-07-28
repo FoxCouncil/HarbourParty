@@ -227,7 +227,6 @@ namespace CaptainParty.Sync
             var delivered = m_session.SendTradeOfferTo(toCaptainGuid, new TradeOfferMessage
             {
                 OfferId = offerId,
-                Kind = TradeKind.Product,
                 ProductId = product.Id.Value,
                 Quantity = withdrawn,
                 SenderName = m_session.LocalPeerName

@@ -228,7 +228,6 @@ namespace CaptainParty.TestPeer
             var sent = session.SendTradeOfferTo(pick.PeerGuid, new TradeOfferMessage
             {
                 OfferId = nextOfferId++,
-                Kind = TradeKind.Product,
                 ProductId = pick.ProductId,
                 Quantity = quantity,
                 SenderName = options.Name
