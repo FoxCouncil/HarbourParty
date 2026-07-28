@@ -1,42 +1,32 @@
-Captain Party — licence scope
-=============================
+Captain of Industry Open License (COI-Open) Version 1.0
 
-This licence covers only the original work of the mod's authors: the source code in
-this repository, the compiled CaptainParty and CaptainParty.Protocol assemblies, and
-the original artwork shipped in the mod's asset bundle.
+Copyright (c) 2023-2026 Fox
 
-It does NOT cover, and grants no rights in, any intellectual property of MaFi Games
-s.r.o., including Captain of Industry, its game code, assemblies, assets, or any
-material derived from them. Those remain the property of MaFi Games and are governed
-by the Captain of Industry modding policy:
+This Work is a modification for Captain of Industry, a game by MaFi Games s.r.o.
 
-    https://www.captain-of-industry.com/modding-policy
+Permission is hereby granted, free of charge, to any person obtaining a copy of the
+Work to use, copy, modify, merge, publish, distribute, and create derivative works,
+subject to the following conditions:
 
-This mod redistributes no game files. It is built against the game's assemblies but
-ships none of them, and must be used with a legitimately obtained copy of the game.
+1. The Work, and any material derived from it, may be used only within the Captain of
+   Industry ecosystem. It may not be used in any other game or in unrelated projects.
 
-The MIT terms below apply solely to the original work described above.
+2. Any modified version of the Work or material derived from the Work must remain
+   under this License.
 
---------------------------------------------------------------------------------
+3. Attribution to the original author must be retained.
 
-MIT License
+4. All use must comply with the Captain of Industry Modding Policy:
+   https://www.captain-of-industry.com/modding-policy
 
-Copyright (c) 2023 Fox
+This License grants no rights in any intellectual property of MaFi Games s.r.o.,
+including Captain of Industry, its game code, assemblies, or assets. This Work
+redistributes no game files; it is built against the game's assemblies but ships none
+of them, and requires a legitimately obtained copy of the game.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+THE WORK IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
+INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
+HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF
+CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE WORK OR
+THE USE OR OTHER DEALINGS IN THE WORK.

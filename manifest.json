@@ -20,5 +20,5 @@
 	"can_add_to_saved_game": true,
 	"can_remove_from_saved_game": true,
 	"primary_mod_class_name": "CaptainPartyMod",
-	"license": "MIT (mod code and original art only; excludes MaFi Games IP)"
+	"license": "COI-Open 1.0"
 }
