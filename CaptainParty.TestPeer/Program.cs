@@ -292,15 +292,6 @@ namespace CaptainParty.TestPeer
             return $"{payload.Length,5} B  {hex}{(payload.Length > previewLength ? " ..." : string.Empty)}";
         }
 
-        private static byte[] makeSyntheticPayload(int turn, string name)
-        {
-            var writer = new WireWriter();
-
-            writer.WriteString($"synthetic from {name}");
-            writer.WriteInt32(turn);
-
-            return writer.ToArray();
-        }
 
         private static void printUsage()
         {
@@ -314,7 +305,6 @@ namespace CaptainParty.TestPeer
             Console.WriteLine("  --wants <a,b>              Advertise these product ids as needs.");
             Console.WriteLine("  --fulfil <sec>             Ship goods for a random partner need every <sec> seconds.");
             Console.WriteLine("  --echo                     Send received goods straight back (single-game test).");
-            Console.WriteLine("  --chatter <n>              Send a synthetic command every n turns (0 = never).");
             Console.WriteLine();
             Console.WriteLine($"Default port is {ProtocolConstants.DEFAULT_PORT}.");
         }
@@ -328,7 +318,6 @@ namespace CaptainParty.TestPeer
         public string Name = "TestPeer";
         public string GameVersion = string.Empty;
         public string ModSetFingerprint = string.Empty;
-        public int ChatterEveryTurns;
 
         /// <summary>Product ids this peer advertises as needs, so the other side has something to fulfil.</summary>
         public List<string> Wants = new List<string>();
@@ -448,17 +437,6 @@ namespace CaptainParty.TestPeer
                     }
                     break;
 
-                    case "--chatter":
-                    {
-                        if (i + 1 >= args.Length || !int.TryParse(args[i + 1], out var every))
-                        {
-                            return null;
-                        }
-
-                        options.ChatterEveryTurns = every;
-                        ++i;
-                    }
-                    break;
 
                     default:
                     {

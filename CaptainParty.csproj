@@ -40,7 +40,7 @@
     <CoiModId>captain-party</CoiModId>
 
     <!-- Names the packaged zip. Keep in step with "version" in manifest.json. -->
-    <ModVersion>0.1.0</ModVersion>
+    <ModVersion>0.2.0</ModVersion>
     <CoiModDeployDir>$(CoiModsDir)\$(CoiModId)</CoiModDeployDir>
   </PropertyGroup>
 
@@ -167,7 +167,6 @@
       <DeployFile Include="$(TargetDir)*.dll" />
       <DeployFile Include="manifest.json" />
       <!-- Served at runtime by ModAssetLoader, so it ships as a loose file rather than in a bundle. -->
-      <DeployFile Include="Icon.png" Condition="Exists('Icon.png')" />
       <DeployFile Include="Thumbnail.png" Condition="Exists('Thumbnail.png')" />
     </ItemGroup>
 

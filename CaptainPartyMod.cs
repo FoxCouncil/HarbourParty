@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using CaptainParty.Sync;
 using CaptainParty.Ui;
 using Mafi;
@@ -84,6 +85,15 @@ namespace CaptainParty
         {
             m_gameLoop.RenderUpdate.RemoveNonSaveable(this, onFirstRenderUpdate);
 
+            // Headless determinism-verification games have no UI and no player. Opening sockets and broadcasting
+            // on the network there would be pure noise, so the whole service is skipped.
+            if (!hasUserInterface(m_resolver))
+            {
+                Log.Info("CaptainParty: no user interface, skipping the party service.");
+
+                return;
+            }
+
             try
             {
                 m_partyService = new PartyService(
@@ -101,6 +111,18 @@ namespace CaptainParty
             }
         }
 
+        private static bool hasUserInterface(DependencyResolver resolver)
+        {
+            try
+            {
+                return resolver.Resolve<UiRoot>() != null;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
         private void tryCreateUi(DependencyResolver resolver, IGameLoopEvents gameLoop)
         {
             try
@@ -114,7 +136,7 @@ namespace CaptainParty
                     return;
                 }
 
-                m_friendsWindow = new FriendsWindow(m_partyService, resolver.Resolve<ProtosDb>(), resolver.Resolve<UnlockedProtosDbForUi>(), uiRoot, gameLoop, tryResolveToolbar(resolver), resolver.Resolve<AssetsDb>(), Manifest.RootDirectoryPath);
+                m_friendsWindow = new FriendsWindow(m_partyService, resolver.Resolve<ProtosDb>(), resolver.Resolve<UnlockedProtosDbForUi>(), uiRoot, gameLoop, tryResolveToolbar(resolver), uiRoot.AssetsDb);
             }
             catch (Exception ex)
             {
@@ -147,7 +169,34 @@ namespace CaptainParty
         /// </summary>
         private string buildModSetFingerprint(DependencyResolver resolver)
         {
-            return $"{Manifest.Id}@{Manifest.Version}";
+            var ids = new List<string>();
+
+            try
+            {
+                foreach (var loaded in ModsLoader.LoadedAndFailedMods)
+                {
+                    var manifest = loaded.Manifest;
+
+                    if (manifest != null && !string.IsNullOrEmpty(manifest.Id))
+                    {
+                        ids.Add($"{manifest.Id}@{manifest.Version}");
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Info($"CaptainParty: could not read the mod list ({ex.GetType().Name}); using this mod alone.");
+            }
+
+            if (ids.Count == 0)
+            {
+                ids.Add($"{Manifest.Id}@{Manifest.Version}");
+            }
+
+            // Sorted so two captains with the same mods agree regardless of load order.
+            ids.Sort(StringComparer.Ordinal);
+
+            return string.Join(",", ids);
         }
 
         public void MigrateJsonConfig(VersionSlim savedVersion, Dict<string, object> savedValues)

@@ -5,6 +5,7 @@ using Mafi;
 using Mafi.Core;
 using Mafi.Core.GameLoop;
 using Mafi.Core.Products;
+using System.IO;
 using Mafi.Core.Prototypes;
 
 namespace CaptainParty.Sync
@@ -89,6 +90,8 @@ namespace CaptainParty.Sync
             m_discovery.LocalPeerName = captainName;
 
             gameLoop.InputUpdate.AddNonSaveable(this, onInputUpdate);
+
+            loadNeeds();
 
             Start();
         }
@@ -334,6 +337,7 @@ namespace CaptainParty.Sync
 
             m_ourRequests[product.Id.Value] = 0;
 
+            saveNeeds();
             publishRequests();
         }
 
@@ -341,6 +345,7 @@ namespace CaptainParty.Sync
         {
             if (m_ourRequests.Remove(productId))
             {
+                saveNeeds();
                 publishRequests();
             }
         }
@@ -348,6 +353,65 @@ namespace CaptainParty.Sync
         public IReadOnlyDictionary<string, int> OurRequests => m_ourRequests;
 
         public IReadOnlyList<PartnerRequests> PartnerRequests => m_session.GetPartnerRequests();
+
+        /// <summary>
+        /// Where the needs list is kept between sessions.
+        /// </summary>
+        /// <remarks>
+        /// A plain file beside the game's own data rather than save state. Needs are a personal shopping list,
+        /// not world state - and putting mod data in the save file is what broke saving twice while building
+        /// this, so the risk is not worth taking for a handful of product ids.
+        /// </remarks>
+        private static string needsFilePath
+        {
+            get
+            {
+                var root = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+
+                return Path.Combine(root, "Captain of Industry", "captain-party-needs.txt");
+            }
+        }
+
+        private void saveNeeds()
+        {
+            try
+            {
+                File.WriteAllLines(needsFilePath, new List<string>(m_ourRequests.Keys));
+            }
+            catch (Exception ex)
+            {
+                Log.Warning($"CaptainParty: could not save your needs list: {ex.Message}");
+            }
+        }
+
+        private void loadNeeds()
+        {
+            try
+            {
+                if (!File.Exists(needsFilePath))
+                {
+                    return;
+                }
+
+                foreach (var line in File.ReadAllLines(needsFilePath))
+                {
+                    var productId = line.Trim();
+
+                    // Kept even when the product is unknown right now: a mod may simply not be loaded yet, and
+                    // silently dropping the line would lose the request without saying so.
+                    if (productId.Length > 0)
+                    {
+                        m_ourRequests[productId] = 0;
+                    }
+                }
+
+                Log.Info($"CaptainParty: restored {m_ourRequests.Count} need(s).");
+            }
+            catch (Exception ex)
+            {
+                Log.Warning($"CaptainParty: could not read your needs list: {ex.Message}");
+            }
+        }
 
         private void publishRequests()
         {

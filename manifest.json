@@ -1,6 +1,6 @@
 {
 	"id": "captain-party",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"display_name": "Captain Party",
 	"description_short": "Trade goods with friends playing their own worlds on your local network.",
 	"description_long": "Captain Party lets you and your friends help each other out across separate saves.\n\nEveryone plays their own island as normal. Run Captain Party on the same local network and you find each other automatically - no addresses, no lobbies, no accounts. Each captain keeps a list of what they need, everyone can see everyone else's list, and you ship goods across with a single click.\n\n- Automatic discovery of other captains on your LAN\n- A shared board of what each captain needs\n- Send any unlocked product from your Trading Dock; it arrives in theirs\n- A trade log showing everything sent and received\n\nRequires the Trade dock research. Every captain must be on the same game version with the same mods.\n\nGoods held in a shipyard cannot be sent - the game provides no way to take them back out again. Only stock in storages and the trading dock counts.",

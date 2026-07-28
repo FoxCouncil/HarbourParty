@@ -29,10 +29,14 @@ namespace CaptainParty.Ui
     /// </remarks>
     public sealed class FriendsWindow
     {
-        /// <summary>Places the button after the game's own main-menu entries rather than among them.</summary>
-        /// <summary>Just before the game's Trade button, which sits at 440.</summary>
         /// <summary>Shown in the window title and registered as a rebindable binding.</summary>
         private const KeyCode TOGGLE_KEY = KeyCode.F4;
+
+        /// <summary>Our wheel, shipped in the mod's asset bundle.</summary>
+        private const string ICON_PATH = "Assets/CaptainParty/Wheel.png";
+
+        /// <summary>Stock icon if the bundle is missing, so the button still works.</summary>
+        private const string FALLBACK_ICON_PATH = "Assets/Unity/UserInterface/Toolbar/CargoShip.svg";
 
         private const float TOOLBAR_ORDER = 430f;
 
@@ -45,64 +49,32 @@ namespace CaptainParty.Ui
         private FriendsToolbarController m_controller;
         private readonly string m_iconPath;
 
-        /// <summary>
-        /// Registers our folder as an asset source and picks the toolbar icon.
-        /// </summary>
-        /// <remarks>
-        /// Falls back to a stock game icon when the mod ships no image, so a missing file is a plain-looking
-        /// button rather than a button that fails to appear.
-        /// </remarks>
-        private static string registerOwnAssets(AssetsDb assetsDb, string modRootPath)
+        public FriendsWindow(
+            PartyService service,
+            ProtosDb protosDb,
+            UnlockedProtosDbForUi unlockedProtos,
+            UiRoot uiRoot,
+            IGameLoopEvents gameLoop,
+            ToolbarHud toolbar,
+            AssetsDb assetsDb)
         {
-            // Our own wheel, shipped in the mod's asset bundle. Bundles are the only way to add a genuinely new
-            // asset: the game resolves every icon path through one, and a loose file is never consulted.
-            const string ownIconPath = "Assets/CaptainParty/Wheel.png";
-
-            // Stock icon if the bundle is missing, so a build without art still shows a usable button.
-            const string fallback = "Assets/Unity/UserInterface/Toolbar/CargoShip.svg";
-
-            if (assetsDb == null || string.IsNullOrEmpty(modRootPath))
-            {
-                return fallback;
-            }
-
-            try
-            {
-                return assetsDb.ContainsAsset(ownIconPath) ? ownIconPath : fallback;
-            }
-            catch (Exception ex)
-            {
-                Log.Warning($"CaptainParty: could not register mod assets ({ex.Message}); using a stock icon.");
-
-                return fallback;
-            }
-        }
-
-
-        public FriendsWindow(PartyService service, ProtosDb protosDb, UnlockedProtosDbForUi unlockedProtos, UiRoot uiRoot, IGameLoopEvents gameLoop, ToolbarHud toolbar, AssetsDb assetsDb, string modRootPath)
-        {
-            m_unlockedProtos = unlockedProtos;
-            // The UI loads icons through UiRoot.AssetsDb, which is not the instance the resolver hands out.
-            // Registering on the resolver copy meant the loader was never consulted and the icon never appeared.
-            m_iconPath = registerOwnAssets(uiRoot?.AssetsDb ?? assetsDb, modRootPath);
-            m_protosDb = protosDb;
-
             m_uiRoot = uiRoot;
+            m_protosDb = protosDb;
+            m_unlockedProtos = unlockedProtos;
             m_content = new TradeTabContent(service, protosDb, unlockedProtos);
 
+            // Our bundled wheel when the asset bundle loaded, otherwise a stock icon so the button still works.
+            m_iconPath = assetsDb != null && assetsDb.ContainsAsset(ICON_PATH) ? ICON_PATH : FALLBACK_ICON_PATH;
+
             m_window = new Window("Trade with Friends".AsLoc(), false);
-
-            // The game renders this as a keycap next to the title, the way the Trade window shows F3. Appending
-            // the key to the title string instead just produced plain text in the wrong style.
-            m_window.ShortcutToShow(KeyBindings.FromKey(KbCategory.Tools, ShortcutMode.Game, TOGGLE_KEY));
             m_window.MakeMovableAndEnablePositionSaving();
-            // Content goes into Body, not into the window itself. Window.Add appends a sibling of the frame, so
-            // everything added that way renders outside and below it - which is what kept happening. The game's
-            // own windows all use Body.Add.
-            // Sizing follows the same pattern the game uses: a max width in px, height driven by content, and a
-            // percentage cap so the window still fits on small screens.
-            m_window.WindowSize(520.px(), Px.Auto).WindowMaxHeight(Percent.Eighty);
 
+            // The game renders this as a keycap next to the title, the way the Trade window shows F3.
+            m_window.ShortcutToShow(KeyBindings.FromKey(KbCategory.Tools, ShortcutMode.Game, TOGGLE_KEY));
+
+            // WindowSize sets the MAXIMUM size, so content taller than it must live in a scroller or it spills
+            // outside the frame. Content goes to Body, not to the window itself.
+            m_window.WindowSize(520.px(), Px.Auto).WindowMaxHeight(Percent.Eighty);
             m_window.Body.Add(m_content.Root);
 
             gameLoop.RenderUpdate.AddNonSaveable(this, onRenderUpdate);
@@ -128,11 +100,9 @@ namespace CaptainParty.Ui
                     m_controller,
                     m_iconPath,
                     TOOLBAR_ORDER,
-                    // A registered binding rather than a key polled behind the game's back: it shows up in the
-                    // controls settings and the player can rebind it.
                     _ => KeyBindings.FromKey(KbCategory.Tools, ShortcutMode.Game, TOGGLE_KEY));
 
-                Log.Info("CaptainParty: added the Trade with Friends toolbar button (F4).");
+                Log.Info($"CaptainParty: added the Trade with Friends toolbar button ({TOGGLE_KEY}).");
             }
             catch (Exception ex)
             {
