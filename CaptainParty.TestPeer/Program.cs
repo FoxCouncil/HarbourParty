@@ -155,7 +155,8 @@ namespace CaptainParty.TestPeer
                     if (options.Echo)
                     {
                         // Send the same goods straight back, so one game can see a full round trip.
-                        session.SendTradeOffer(new TradeOfferMessage
+                        // Echoed straight back to whoever sent it, never broadcast.
+                        session.SendTradeOfferTo(trade.From?.PeerGuid, new TradeOfferMessage
                         {
                             OfferId = nextOfferId++,
                             ProductId = trade.ProductId,
