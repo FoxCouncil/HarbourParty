@@ -263,6 +263,14 @@ namespace HarbourParty.Ui
                     continue;
                 }
 
+                // Molten metal and exhaust gases cannot be traded: there is nothing to hold them. Goods move
+                // through storages and the trading dock, and neither will take a product the game itself marks
+                // as not storable, so listing one would let a captain ask for something that can never arrive.
+                if (!product.IsStorable)
+                {
+                    continue;
+                }
+
                 products.Add(product);
             }
 
